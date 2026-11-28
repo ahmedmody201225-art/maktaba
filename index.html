@@ -62,7 +62,7 @@ body.hall{--wall:#160c07;--ink:#f6e8d0;--muted:#c0a789;--panel:#2c1a0f;--line:#5
 body.hall .wrap{max-width:1240px}
 .case.hallcase{background:none;padding:0;box-shadow:none;border-radius:0}
 .crown{height:30px;background:linear-gradient(#2a160b,#5b341c 35%,#7a4a28 50%,#3a200f 62%,#573119 80%,#241309);border-radius:6px 6px 0 0}
-.bays{display:flex;background:#2a170c}
+.bays{display:grid;grid-template-columns:repeat(var(--cols),var(--pw) minmax(0,1fr)) var(--pw);background:#2a170c}
 .pillar{width:var(--pw);flex:none;position:relative;background:repeating-linear-gradient(90deg,transparent 0 28%,rgba(0,0,0,.38) 34%,rgba(255,205,150,.2) 40%,transparent 46% 54%) ,linear-gradient(90deg,#2b170b,#6d4125 45%,#7d4c2c 55%,#2b170b)}
 .pillar::before,.pillar::after{content:"";position:absolute;inset-inline:-2px;height:26px;background:linear-gradient(#80502f,#4a2915 45%,#6b3f23 60%,#2a160b);box-shadow:0 3px 6px rgba(0,0,0,.5)}
 .pillar::before{top:0}.pillar::after{bottom:0}
@@ -71,12 +71,20 @@ body.hall .wrap{max-width:1240px}
 .bay::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 55% at 50% 0,rgba(255,205,125,.34),transparent 70%);z-index:2}
 .cell{height:var(--sh);display:flex;align-items:flex-end;gap:1px;padding:0 5px;overflow:hidden;background:linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.12) 40%,rgba(0,0,0,.28))}
 .board{height:11px;background:linear-gradient(#9a6339,#6d3f22 35%,#3b2010);box-shadow:0 5px 8px rgba(0,0,0,.45);position:relative}
-.deco{flex:none;border-radius:2px 2px 0 0;filter:brightness(.78) saturate(.85);background-image:linear-gradient(90deg,rgba(255,255,255,.2),transparent 35%,rgba(0,0,0,.45)),linear-gradient(transparent 13%,rgba(235,200,130,.6) 13% 15%,transparent 15% 82%,rgba(235,200,130,.5) 82% 84%,transparent 84%)}
-.spine{flex:none;position:relative;border:0;border-radius:4px 4px 1px 1px;padding:7px 0;color:#fff;display:flex;flex-direction:column;align-items:center;gap:5px;margin:0 2px;z-index:3;box-shadow:inset 4px 0 6px rgba(255,255,255,.2),inset -6px 0 8px rgba(0,0,0,.35),0 0 0 1px #f0cd7e,0 0 14px 2px rgba(255,200,100,.55);transition:transform .18s}
+.spine{flex:0 1 auto;min-width:18px;position:relative;border:0;border-radius:4px 4px 1px 1px;padding:7px 0;color:#fff;display:flex;flex-direction:column;align-items:center;gap:5px;margin:0 1px;z-index:3;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:inset 4px 0 6px rgba(255,255,255,.2),inset -6px 0 8px rgba(0,0,0,.35),2px 3px 6px rgba(0,0,0,.55);transition:transform .18s}
 .spine:hover,.spine:focus-visible{transform:translateY(-9px) scale(1.05)}
 .spine::before,.spine::after{content:"";width:100%;height:4px;flex:none;border-block:1px solid #f0cd7e}
 .spine span{writing-mode:vertical-rl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:0;flex:1;font-family:var(--display);font-size:.8rem;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.8);line-height:1.2}
-.addbook{flex:none;width:30px;height:72%;margin:0 4px;padding:0;border:2px dashed #f0cd7e;background:rgba(255,215,140,.12);color:#ffe6b0;border-radius:4px;font-size:1.4rem;z-index:3}
+.spine.dim{opacity:.25}
+.spine.lifted{display:none}
+.spine.ghost{position:fixed;z-index:80;pointer-events:none;margin:0;transform:rotate(-6deg) scale(1.08);box-shadow:0 16px 24px rgba(0,0,0,.6);cursor:grabbing}
+.cell.over{background:linear-gradient(rgba(240,190,90,.12),rgba(240,190,90,.34));box-shadow:inset 0 0 0 2px #f0cd7e}
+.mark{flex:none;width:4px;height:80%;border-radius:2px;background:#ffe2a0;box-shadow:0 0 8px #ffcf70;margin:0 1px}
+body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.swatches button{width:30px;height:30px;padding:0;border-radius:50%;border:2px solid transparent}
+.swatches button[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel) inset}
+.swatches input{width:40px;height:32px;padding:0;border:0;background:none}
 .plinth{height:26px;background:linear-gradient(#80502f,#3d2111 30%,#5c351c 55%,#1d0f07)}
 .floor{height:120px;position:relative;overflow:hidden;perspective:260px;border-radius:0 0 6px 6px}
 .floor i{position:absolute;top:0;left:-40%;width:180%;height:260%;transform-origin:50% 0;transform:rotateX(62deg);background:repeating-linear-gradient(90deg,#8a5128 0 38px,#3c1f0d 38px 40px,#71401f 40px 82px,#3c1f0d 82px 84px,#9a5c2f 84px 118px,#3c1f0d 118px 120px)}
@@ -137,7 +145,7 @@ body.hall .wrap{max-width:1240px}
       </div>
     </header>
     <div class="case" id="case"></div>
-    <p class="hint">اسحب ملف PDF وسيبه في أي مكان في الصفحة، أو دوس «ضيف كتاب».</p>
+    <p class="hint">دوس على الكتاب عشان تفتحه، واسحبه عشان تنقله لأي رف (على الموبايل: دوس عليه مطوّل وبعدين اسحب). تقدر كمان تسحب ملف PDF وتسيبه في الصفحة.</p>
   </div>
 
   <div id="reader" hidden role="dialog" aria-label="قارئ الكتاب">
@@ -172,6 +180,8 @@ body.hall .wrap{max-width:1240px}
       <label for="mname">اسم الكتاب</label>
       <input id="mname">
       <small id="minfo"></small>
+      <span id="clabel">لون الكتاب</span>
+      <div class="swatches" id="swatches" role="group" aria-labelledby="clabel"></div>
       <button class="primary" id="msave">احفظ الاسم</button>
       <button id="mupload" hidden>ارفعه على حسابك</button>
       <button class="danger" id="mdel">امسح الكتاب</button>
@@ -184,7 +194,7 @@ body.hall .wrap{max-width:1240px}
       <h2 id="ptitle"></h2>
       <small id="pinfo"></small>
       <button class="primary" id="popen">افتح الكتاب</button>
-      <button id="popts">تعديل أو مسح</button>
+      <button id="popts">تغيير الاسم أو اللون، أو مسح</button>
       <button id="pclose">رجّعه على الرف</button>
     </div>
   </div>
@@ -250,7 +260,6 @@ const record=b=>{const {cloud:_,...r}=b;return r};
 const queues=new Map();
 function save(b,patch){
   Object.assign(b,patch);
-  if(b.demo) return Promise.resolve();
   if(b.cloud&&col){
     cloud.set(b.id,b);
     const p=(queues.get(b.id)||Promise.resolve()).then(()=>col.doc(b.id).update(patch)).catch(()=>toast('التعديل ماتحفظش على حسابك.'));
@@ -337,44 +346,21 @@ async function addFiles(list){
   }
 }
 
-/* ---------- demo book ---------- */
-const DEMO_TEXT=[
- ['دليل المكتبة','كتاب تجريبي','اسحب طرف الصفحة وقلّب'],
- ['التقليب','امسك طرف الورقة بالماوس','أو بصباعك واسحبها','أو دوس على الصفحة مرة'],
- ['الكيبورد','الأسهم للتقليب','المسطرة للصفحة اللي بعدها','Esc ترجعك للمكتبة'],
- ['ضيف كتبك','ارجع للمكتبة','ودوس «ضيف كتاب»','أي ملف PDF'],
- ['القراءة','غيّر لون الورق','كبّر الصفحة','ومكانك بيتحفظ لوحده'],
- ['النهاية','قراءة ممتعة']];
-function demoPage(n,w,h){
-  const c=document.createElement('canvas');const s=Math.min(w/600,h/850);c.width=Math.round(600*s);c.height=Math.round(850*s);
-  const x=c.getContext('2d');x.scale(s,s);const cv=n===1;
-  x.fillStyle=cv?'#1f4a44':'#fbf8f0';x.fillRect(0,0,600,850);
-  x.textAlign='center';x.direction='rtl';
-  if(cv){x.strokeStyle='#d9b46a';x.lineWidth=3;x.strokeRect(34,34,532,782);x.lineWidth=1;x.strokeRect(46,46,508,758)}
-  const [head,...lines]=DEMO_TEXT[n-1];
-  x.fillStyle=cv?'#f1d9a0':'#1d2a24';x.font='700 58px "Reem Kufi",Tahoma,sans-serif';x.fillText(head,300,cv?340:250);
-  x.fillStyle=cv?'#e8eee9':'#3d4a44';x.font='30px "IBM Plex Sans Arabic",Tahoma,sans-serif';
-  lines.forEach((l,i)=>x.fillText(l,300,(cv?450:370)+i*70));
-  if(!cv){x.font='22px Tahoma';x.fillText(String(n),300,790)}
-  return c;
-}
-const demo={id:'demo',demo:true,title:'دليل المكتبة (كتاب تجريبي)',pages:6,dir:'rtl',ratio:600/850,color:'#1f4a44',page:1,added:0};
-
 /* ---------- shelves ---------- */
 let view=pref.get('look','hall'), loadedLocal=false;
 function hash(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h}
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 function renderShelves(){
+  if(drag?.on){drag.stale=true;return}
   const box=$('case'), all=books(), q=$('search').value.trim().toLowerCase();
   const list=all.filter(b=>b.title.toLowerCase().includes(q));
-  if(!all.length&&!q){demo.cover??=demoPage(1,260,390).toDataURL('image/jpeg',.8);list.push(demo)}
-  const hall=view==='hall';
+    const hall=view==='hall';
   box.classList.toggle('hallcase',hall);
   const inner=Math.max(240,box.clientWidth-24-28);
   const narrow=inner<520, cw=narrow?Math.floor((inner-2*16)/3):128, gap=narrow?16:30;
   box.style.setProperty('--cw',cw+'px');box.style.setProperty('--gap',gap+'px');
   box.style.setProperty('--rowh',Math.round(cw*1.42+26)+'px');
-  if(hall) renderHall(box,list,q);else{
+  if(hall) renderHall(box,all,q);else{
   const nodes=list.map(b=>coverNode(b,cw));
   if(!q){
     const s=el('button','slot');s.append(el('b',null,'+'),el('span',null,'حط كتاب هنا'));s.onclick=()=>$('file').click();
@@ -393,7 +379,7 @@ function renderShelves(){
   }));
   }
   const dev=[...local.keys()].filter(k=>!cloud.has(k)).length;
-  $('status').textContent=!loadedLocal?'بفتح المكتبة…':!all.length?'الرفوف فاضية. جرّب الكتاب التجريبي أو ضيف أول كتاب.':
+  $('status').textContent=!loadedLocal?'بفتح المكتبة…':!all.length?'الرفوف فاضية. ضيف أول كتاب.':
     `عدد الكتب: ${all.length}`+(col&&assets?(dev?` · ${dev} منهم على الجهاز ده بس (النقطة الزرقا)`:' · محفوظة على حسابك'):' · محفوظة على المتصفح ده');
 }
 function coverNode(b,cw){
@@ -402,81 +388,142 @@ function coverNode(b,cw){
   const img=el('img');img.alt='';img.src=/^data:image\//.test(b.cover||'')?b.cover:'';c.append(img);
   c.setAttribute('aria-label','افتح '+b.title);c.title=b.title;c.onclick=()=>openBook(b.id);
   if(b.read&&b.pages>1){const bar=el('span','bar'),i=el('i');i.style.width=clamp((b.page-1)/(b.pages-1)*100,2,100)+'%';bar.append(i);c.append(bar)}
-  const cap=el('div','cap');if(!b.cloud&&!b.demo&&col&&assets)cap.append(el('i','local'));cap.append(el('span',null,b.title));
+  const cap=el('div','cap');if(!b.cloud&&col&&assets)cap.append(el('i','local'));cap.append(el('span',null,b.title));
   it.append(c,cap);
-  if(!b.demo){const m=el('button','more','⋯');m.setAttribute('aria-label','خيارات '+b.title);m.onclick=()=>openMenu(b.id);it.append(m)}
+  {const m=el('button','more','⋯');m.setAttribute('aria-label','خيارات '+b.title);m.onclick=()=>openMenu(b.id);it.append(m)}
   return {n:it,w:cw};
 }
-function rng(seed){return ()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296}}
-const FAMILIES=[['#6e3b1f','#8a5528','#5a2f1c','#a06a35'],['#9c2f25','#c0562a','#7a2a20','#b8742f'],['#1f6f78','#2c8a8c','#235b66','#a47a3c'],['#2f6b34','#4c8a45','#245230','#7d6a2e'],['#7a4a26','#c98a35','#8f6a38','#4a2a1a']];
-const shelfColor=c=>/^(#|rgb\()/.test(c||'')?c:'#27395e';
+const shelfColor=c=>/^(#[0-9a-fA-F]{3,8}$|rgb\()/.test(c||'')?c:'#27395e';
+const BAYS=4, ROWS=5, CAP=7, AUTOFILL=5;
+/* shelf number = row*BAYS+bay, so an arrangement looks the same on every screen */
+function arrange(all){
+  const shelves=new Map(),on=s=>{if(!shelves.has(s))shelves.set(s,[]);return shelves.get(s)};
+  const placed=b=>Number.isInteger(b.shelf)&&b.shelf>=0&&b.shelf<4000;
+  const byAge=(a,b)=>(a.added-b.added)||(a.id<b.id?-1:1);
+  all.filter(placed).sort((a,b)=>(a.ord-b.ord)||byAge(a,b)).forEach(b=>on(b.shelf).push(b));
+  for(const b of all.filter(b=>!placed(b)).sort(byAge)){
+    let found=null;
+    for(let block=0;found===null;block++)
+      for(let bay=0;bay<BAYS&&found===null;bay++)
+        for(let r=0;r<ROWS;r++){const n=(block*ROWS+r)*BAYS+bay;if((shelves.get(n)?.length||0)<AUTOFILL){found=n;break}}
+    on(found).push(b);
+  }
+  return shelves;
+}
 function spineNode(b,w,h){
-  const s=el('button','spine');
+  const s=el('button','spine');s.dataset.id=b.id;
   s.style.width=w+'px';s.style.height=h+'px';s.style.backgroundColor=shelfColor(b.color);
-  const t=el('span',null,b.title);t.dir='auto';s.append(t);s.title=b.title;s.setAttribute('aria-label','اختار '+b.title);s.onclick=()=>openPick(b.id);
+  const t=el('span',null,b.title);t.dir='auto';s.append(t);s.title=b.title;s.setAttribute('aria-label','اختار '+b.title);
+  s.onclick=()=>{if(Date.now()-dropped>350)openPick(b.id)};
+  s.onpointerdown=e=>startDrag(e,s,b.id);
+  s.oncontextmenu=e=>e.preventDefault();
   return s;
 }
-function renderHall(box,list,q){
+function renderHall(box,all,q){
   const width=Math.max(280,box.clientWidth);
-  const n=width<560?2:width<860?3:4, pw=width<560?11:26, sh=width<560?118:128;
-  box.style.setProperty('--pw',pw+'px');box.style.setProperty('--sh',sh+'px');
-  const room=Math.floor((width-(n+1)*pw)/n)-10;
-  const items=list.map(b=>{const w=Math.round(clamp(28+b.pages/22,28,40));return {w:w+6,make:()=>spineNode(b,w,sh-14-hash(b.id)%14)}});
-  if(!q) items.push({w:38,make:()=>{const a=el('button','addbook','+');a.setAttribute('aria-label','ضيف كتاب');a.title='ضيف كتاب';a.onclick=()=>$('file').click();return a}});
-  const bayOrder=n===4?[1,2,0,3]:n===3?[1,0,2]:[0,1];
-  /* eye-level shelves fill first; spread over bays before filling any shelf completely */
-  const pack=(rows,limit)=>{
-    const order=[1,2,0,3,4];for(let r=5;r<rows;r++)order.push(r);
-    const cells=new Map();let i=0;
-    for(const r of order)for(const bay of bayOrder){
-      const got=[];let used=0;
-      while(i<items.length&&(used+items[i].w<=limit||(!got.length&&limit===room))){used+=items[i].w;got.push(items[i++])}
-      cells.set(r+':'+bay,{got,used});
-    }
-    return {cells,done:i>=items.length};
-  };
-  let rows=5,res=pack(rows,Math.max(76,room*.55));
-  if(!res.done)res=pack(rows,room);
-  while(!res.done&&rows<200)res=pack(++rows,room);
+  const cols=width<860?2:BAYS, pw=width<560?11:26, sh=width<560?118:128;
+  box.style.setProperty('--cols',cols);box.style.setProperty('--pw',pw+'px');box.style.setProperty('--sh',sh+'px');
+  const shelves=arrange(all);
+  const rows=Math.max(ROWS,...[...shelves.keys()].map(n=>Math.floor(n/BAYS)+1));
   const wall=el('div','bays');
-  wall.append(el('div','pillar'));
-  for(let bay=0;bay<n;bay++){
+  for(let bay=0;bay<BAYS;bay++){
+    if(bay%cols===0)wall.append(el('div','pillar'));
     const col=el('div','bay');
     for(let r=0;r<rows;r++){
-      const cell=el('div','cell'),{got,used}=res.cells.get(r+':'+bay)||{got:[],used:0};
-      const rand=rng(r*31+bay*977+7),fam=FAMILIES[Math.floor(rand()*FAMILIES.length)];
-      const tall=.52+rand()*.2;
-      let left=room-used-got.length;
-      const before=got.length?left*(.15+rand()*.5):left;
-      let spent=0;
-      const fill=target=>{
-        while(true){
-          const w=7+Math.floor(rand()*7);if(spent+w+1>target)break;spent+=w+1;
-          const d=el('i','deco');d.style.width=w+'px';d.style.height=Math.round(sh*(tall+rand()*.14))+'px';
-          d.style.backgroundColor=fam[Math.floor(rand()*fam.length)];cell.append(d);
-        }
-      };
-      fill(before);got.forEach(it=>cell.append(it.make()));fill(left);
+      const n=r*BAYS+bay,cell=el('div','cell');cell.dataset.shelf=n;
+      cell.setAttribute('aria-label',`دولاب ${bay+1} رف ${r+1}`);
+      for(const b of shelves.get(n)||[]){
+        const node=spineNode(b,Math.round(clamp(30+b.pages/22,30,40)),sh-14-hash(b.id)%14);
+        if(q&&!b.title.toLowerCase().includes(q))node.classList.add('dim');
+        cell.append(node);
+      }
       col.append(cell,el('div','board'));
     }
     wall.append(col,el('div','pillar'));
   }
   const floor=el('div','floor');floor.append(el('i'));
   const parts=[el('div','crown'),wall,el('div','plinth'),floor];
-  if(q&&!list.length)parts.unshift(el('p','hint','مفيش كتاب بالاسم ده'));
+  if(q&&!all.some(b=>b.title.toLowerCase().includes(q)))parts.unshift(el('p','hint','مفيش كتاب بالاسم ده'));
   box.replaceChildren(...parts);
 }
+
+/* ---------- drag books between shelves ---------- */
+let drag=null,dropped=0;
+function startDrag(e,node,id){
+  if(drag||e.button>0)return;
+  drag={id,node,pid:e.pointerId,touch:e.pointerType!=='mouse',x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,on:false};
+  if(drag.touch)drag.timer=setTimeout(lift,300);
+}
+function lift(){
+  const d=drag;if(!d||d.on||!d.node.isConnected){return}
+  const r=d.node.getBoundingClientRect();
+  d.on=true;d.dx=clamp(d.sx-r.left,0,r.width);d.dy=clamp(d.sy-r.top,0,r.height);
+  d.ghost=d.node.cloneNode(true);d.ghost.classList.add('ghost');d.ghost.style.width=r.width+'px';
+  d.mark=el('i','mark');
+  document.body.append(d.ghost);document.body.classList.add('dragging');
+  d.node.before(d.mark);d.node.classList.add('lifted');
+  if(d.touch)navigator.vibrate?.(25);
+  aim();d.raf=requestAnimationFrame(scrollLoop);
+}
+function aim(){
+  const d=drag;
+  d.ghost.style.left=d.x-d.dx+'px';d.ghost.style.top=d.y-d.dy+'px';
+  const cell=document.elementFromPoint(d.x,d.y)?.closest('.cell')||null;
+  d.cell?.classList.remove('over');d.cell=cell;
+  if(!cell){d.mark.remove();return}
+  cell.classList.add('over');
+  const others=[...cell.querySelectorAll('.spine:not(.lifted)')];
+  /* shelves read right to left */
+  const next=others.find(o=>{const r=o.getBoundingClientRect();return d.x>r.left+r.width/2});
+  d.index=next?others.indexOf(next):others.length;
+  if(next){if(d.mark.nextSibling!==next)cell.insertBefore(d.mark,next)}else if(cell.lastChild!==d.mark)cell.append(d.mark);
+}
+function scrollLoop(){
+  const d=drag;if(!d?.on)return;
+  const edge=80,v=d.y<edge?-(edge-d.y)/5:d.y>innerHeight-edge?(d.y-innerHeight+edge)/5:0;
+  if(v){scrollBy(0,v);aim()}
+  d.raf=requestAnimationFrame(scrollLoop);
+}
+function moveBook(id,shelf,index){
+  const all=books(),shelves=arrange(all),b=all.find(x=>x.id===id);if(!b)return;
+  for(const list of shelves.values()){const i=list.indexOf(b);if(i>=0)list.splice(i,1)}
+  if(!shelves.has(shelf))shelves.set(shelf,[]);
+  const target=shelves.get(shelf);
+  if(target.length>=CAP){toast('الرف ده مليان. انقل منه كتاب الأول أو اختار رف تاني.');return}
+  target.splice(index,0,b);
+  /* save every position that changed, including books that had none yet */
+  shelves.forEach((list,n)=>list.forEach((x,i)=>{if(x.shelf!==n||x.ord!==i)save(findBook(x.id),{shelf:n,ord:i})}));
+}
+function endDrag(commit){
+  const d=drag;if(!d)return;clearTimeout(d.timer);drag=null;
+  if(!d.on)return;
+  cancelAnimationFrame(d.raf);dropped=Date.now();
+  d.ghost.remove();d.mark.remove();d.cell?.classList.remove('over');d.node.classList.remove('lifted');
+  document.body.classList.remove('dragging');
+  if(commit&&d.cell)moveBook(d.id,+d.cell.dataset.shelf,d.index);
+  renderShelves();
+}
+addEventListener('pointermove',e=>{
+  const d=drag;if(!d||e.pointerId!==d.pid)return;
+  d.x=e.clientX;d.y=e.clientY;
+  if(d.on){aim();return}
+  if(Math.hypot(d.x-d.sx,d.y-d.sy)>7){if(d.touch)endDrag(false);else lift()}
+});
+addEventListener('pointerup',e=>{if(drag&&e.pointerId===drag.pid)endDrag(true)});
+addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.pid)endDrag(false)});
+addEventListener('touchmove',e=>{if(drag?.on)e.preventDefault()},{passive:false});
+addEventListener('blur',()=>endDrag(false));
 function setView(v){view=v==='covers'?'covers':'hall';pref.set('look',view);document.body.classList.toggle('hall',view==='hall');$('vHall').setAttribute('aria-pressed',view==='hall');$('vCovers').setAttribute('aria-pressed',view==='covers');renderShelves()}
 
 /* ---------- picking a book off the shelf ---------- */
 let pickId=null;
 function openPick(id){
-  const b=id==='demo'?demo:findBook(id);if(!b)return;pickId=id;
+  const b=findBook(id);if(!b)return;pickId=id;
   $('pimg').src=/^data:image\//.test(b.cover||'')?b.cover:'';
   $('ptitle').textContent=b.title;
   $('pinfo').textContent=b.read&&b.page>1?`وقفت عند صفحة ${b.page} من ${b.pages}`:`${b.pages} صفحة`;
   $('popen').textContent=b.read&&b.page>1?'كمّل قراءة':'افتح الكتاب';
-  $('popts').hidden=!!b.demo;$('pick').hidden=false;$('popen').focus();
+  $('pick').hidden=false;$('popen').focus();
 }
 const closePick=()=>{$('pick').hidden=true;pickId=null};
 $('pclose').onclick=closePick;
@@ -490,7 +537,16 @@ function openMenu(id){
   const b=findBook(id);if(!b)return;menuId=id;armed=false;
   $('mname').value=b.title;$('mdel').textContent='امسح الكتاب';
   $('minfo').textContent=`${b.pages} صفحة · ${(b.size/1048576).toFixed(1)} ميجا · ${b.cloud?'على حسابك':'على الجهاز ده'}`;
-  $('mupload').hidden=!(!b.cloud&&col&&assets&&b.size<=MAXUP);$('menu').hidden=false;
+  $('mupload').hidden=!(!b.cloud&&col&&assets&&b.size<=MAXUP);paintSwatches(b);$('menu').hidden=false;
+}
+const COLORS=['#8e2b25','#c4621d','#b8901f','#2f6b34','#1f6f78','#27395e','#5a2f6e','#a23a68','#5a3418','#2b2b2b'];
+const COLOR_NAMES=['أحمر','برتقالي','دهبي','أخضر','تركواز','كحلي','بنفسجي','وردي','بني','أسود'];
+function paintSwatches(b){
+  const set=c=>{const x=findBook(b.id);if(!x)return;save(x,{color:c});paintSwatches(x);renderShelves()};
+  const dots=COLORS.map((c,i)=>{const d=el('button');d.type='button';d.style.background=c;d.setAttribute('aria-label',COLOR_NAMES[i]);d.setAttribute('aria-pressed',b.color===c);d.onclick=()=>set(c);return d});
+  const custom=el('input');custom.type='color';custom.id='mcolor';custom.setAttribute('aria-label','لون تاني');
+  if(/^#[0-9a-fA-F]{6}$/.test(b.color))custom.value=b.color;custom.onchange=()=>set(custom.value);
+  $('swatches').replaceChildren(...dots,custom);
 }
 const closeMenu=()=>{$('menu').hidden=true;menuId=null};
 $('mclose').onclick=closeMenu;
@@ -513,12 +569,12 @@ let R=null,openSeq=0;
 let soundOn=pref.get('sound','1')==='1', tone=pref.get('tone','white');
 
 async function openBook(id){
-  const b=id==='demo'?demo:findBook(id);if(!b)return;
+  const b=findBook(id);if(!b)return;
   const seq=++openSeq;
   R={b,pages:b.pages,dir:b.dir,page:clamp(b.page||1,1,b.pages),pos:0,cache:new Map(),busy:false,turn:null,doc:null,ready:false,gen:0};
   $('reader').hidden=false;document.body.style.overflow='hidden';$('zoom').hidden=true;
   $('rtitle').textContent=b.title;applyDirUI();layout();
-  if(!b.demo){
+  {
     $('loading').hidden=false;$('loading').textContent='بفتح الكتاب…';
     try{
       let f=await get('files',b.id);
@@ -530,7 +586,7 @@ async function openBook(id){
     }catch{if(seq===openSeq)$('loading').textContent='مقدرتش أفتح الكتاب. اتأكد من النت، أو امسحه وضيفه تاني.';return}
   }
   R.ready=true;$('loading').hidden=true;
-  if(!b.demo) save(findBook(b.id)||b,{read:Date.now()});
+  save(findBook(b.id)||b,{read:Date.now()});
   update();cv.focus({preventScroll:true});
 }
 function closeBook(){
@@ -540,7 +596,7 @@ function closeBook(){
   renderShelves();
 }
 let progT;
-function flushProgress(){clearTimeout(progT);if(!R||!R.ready||R.b.demo)return;const b=findBook(R.b.id);if(b&&b.page!==R.page)save(b,{page:R.page,read:Date.now()})}
+function flushProgress(){clearTimeout(progT);if(!R||!R.ready)return;const b=findBook(R.b.id);if(b&&b.page!==R.page)save(b,{page:R.page,read:Date.now()})}
 
 const maxPos=()=>R.spread?Math.floor(R.pages/2):R.pages;
 const minPos=()=>R.spread?0:1;
@@ -588,7 +644,7 @@ async function pump(){
   if(n===undefined)return;
   r.busy=true;const gen=r.gen,tw=r.W*r.dpr,th=r.H*r.dpr;
   let c;
-  try{c=r.b.demo?demoPage(n,tw,th):await renderPdfPage(r.doc,n,tw,th)}
+  try{c=await renderPdfPage(r.doc,n,tw,th)}
   catch{c=errorPage()}
   r.busy=false;if(R!==r)return;
   if(gen===r.gen){
@@ -810,7 +866,7 @@ async function renderZoom(){
   const base=Math.min($('zscroll').clientWidth-24,760),w=base*zk,out=[];
   for(const n of list){
     const q=Math.min(r.dpr,3200/w);
-    let c;try{c=r.b.demo?demoPage(n,w*q,w*q*3):await renderPdfPage(r.doc,n,w*q,w*q*3)}catch{c=errorPage()}
+    let c;try{c=await renderPdfPage(r.doc,n,w*q,w*q*3)}catch{c=errorPage()}
     if(R!==r||seq!==zseq)return;
     c.style.width=Math.round(w)+'px';c.style.maxWidth='none';c.style.filter=getComputedStyle(cv).filter;out.push(c);
   }
@@ -836,6 +892,7 @@ $('slider').onchange=e=>jump(+e.target.value);
 $('goto').onchange=e=>jump(parseInt(e.target.value.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632),10));
 
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&drag){endDrag(false);return}
   if(e.key==='Escape'&&!$('menu').hidden){closeMenu();return}
   if(e.key==='Escape'&&!$('pick').hidden){closePick();return}
   if(!R)return;
@@ -876,7 +933,6 @@ applyTone();applySound();setView(view);
   loadedLocal=true;renderShelves();
 })();
 cloudReady.then(renderShelves);
-document.fonts?.ready.then(()=>{demo.cover=undefined;renderShelves()});
 })();
 </script>
 
