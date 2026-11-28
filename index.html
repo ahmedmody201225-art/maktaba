@@ -121,6 +121,13 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 #slider{flex:1;min-width:0;max-width:520px;accent-color:#d3a548}
 #goto{width:4.2rem;text-align:center;background:transparent;border:1px solid var(--desk-line);border-radius:6px;padding:.2rem;color:var(--desk-ink)}
 #total{font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+#reader.full{background:#000}
+#reader.full .rtop,#reader.full .rbot{display:none}
+#fsbar{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));display:flex;gap:6px;align-items:center;z-index:6;transition:opacity .3s}
+#reader #fsbar button{background:rgba(0,0,0,.65)}
+#fspage{background:rgba(0,0,0,.65);border-radius:6px;padding:.2rem .6rem;font-size:.8rem;font-variant-numeric:tabular-nums;direction:ltr}
+#fsbar.idle{opacity:0;pointer-events:none}
+#fsbar.idle:focus-within{opacity:1;pointer-events:auto}
 #zoom{position:absolute;inset:0;background:var(--desk);z-index:5;display:flex;flex-direction:column}
 #zbar{display:flex;gap:6px;justify-content:center;padding:6px}
 #zscroll{flex:1;overflow:auto;direction:ltr;padding:12px}
@@ -161,6 +168,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
     <div id="stage">
       <canvas id="cv" tabindex="0" aria-label="صفحات الكتاب، استخدم الأسهم للتقليب"></canvas>
       <div id="loading" hidden></div>
+      <div id="fsbar" hidden><button id="fsexit">خروج من ملء الشاشة</button><span id="fspage"></span></div>
       <div id="zoom" hidden>
         <div id="zbar"><button id="zout">تصغير −</button><button id="zin">تكبير +</button><button id="zclose">ارجع للكتاب</button></div>
         <div id="zscroll"><div id="zpages"></div></div>
@@ -326,7 +334,7 @@ async function addFiles(list){
       const g=await guessDir(doc);
       const b={id:'b'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
         title:f.name.replace(/\.pdf$/i,'').replace(/[_]+/g,' ').trim().slice(0,150)||'كتاب',
-        pages:doc.numPages,dir:g.dir,ratio:clamp(v.width/v.height,.45,1.6),cover:cover.toDataURL('image/jpeg',.75),
+        pages:doc.numPages,dir:g.dir,ratio:clamp(v.width/v.height,.3,3),cover:cover.toDataURL('image/jpeg',.75),
         color:spineColor(cover),size:f.size,added:Date.now(),page:1,read:0,assetId:null};
       const blob=new Blob([f],{type:'application/pdf'});
       const kept=await put('files',b.id,blob);
@@ -583,6 +591,9 @@ async function openBook(id){
       const doc=await openPdf(f);
       if(seq!==openSeq){doc.destroy();return}
       R.doc=doc;
+      const pg=await doc.getPage(Math.min(2,doc.numPages)),vp=pg.getViewport({scale:1});
+      if(seq!==openSeq)return;
+      b.ratio=clamp(vp.width/vp.height,.3,3);layout();
     }catch{if(seq===openSeq)$('loading').textContent='مقدرتش أفتح الكتاب. اتأكد من النت، أو امسحه وضيفه تاني.';return}
   }
   R.ready=true;$('loading').hidden=true;
@@ -591,8 +602,7 @@ async function openBook(id){
 }
 function closeBook(){
   if(!R)return;flushProgress();openSeq++;R.doc?.destroy();R=null;
-  $('reader').hidden=true;document.body.style.overflow='';
-  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  setFull(false);$('reader').hidden=true;document.body.style.overflow='';
   renderShelves();
 }
 let progT;
@@ -610,8 +620,9 @@ function layout(){
   const sw=$('stage').clientWidth,sh=$('stage').clientHeight,dpr=Math.min(window.devicePixelRatio||1,2.5);
   const ratio=R.b.ratio||.7;
   R.spread=sw>=640&&sw/sh>ratio*1.35;
-  const aw=sw-(R.spread?56:28),ah=sh-(sh>500?64:28);
-  const W=Math.max(60,Math.floor(Math.min(aw/(R.spread?2:1),ah*ratio))),H=Math.floor(W/ratio);
+  const full=isFull();
+  const aw=sw-(full?0:R.spread?56:28),ah=sh-(full?0:sh>500?64:28);
+  const W=Math.max(60,Math.min(aw/(R.spread?2:1),ah*ratio)),H=W/ratio;
   if(W!==R.W||H!==R.H){R.cache.clear();R.gen++}
   Object.assign(R,{W,H,sw,sh,dpr,turn:null,pos:posOf(R.page)});
   cv.width=Math.round(sw*dpr);cv.height=Math.round(sh*dpr);
@@ -624,6 +635,7 @@ function applyDirUI(){
 }
 function update(){
   const n=R.pages;
+  $('fspage').textContent=R.page+' / '+n;
   $('slider').max=n;$('slider').value=R.page;$('goto').value=R.page;$('total').textContent='/ '+n;
   $('prev').disabled=R.pos<=minPos();$('next').disabled=R.pos>=maxPos();
   clearTimeout(progT);progT=setTimeout(flushProgress,1500);
@@ -704,6 +716,7 @@ function draw(){
   /* hard cover and page edges */
   const done=clamp((R.page-1)/Math.max(1,R.pages-1),0,1),thick=clamp(R.pages/18,3,12);
   const lx=hasLeft?-W:0, rx=hasRight?W:0;
+  if(!isFull()){
   ctx.save();ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=30*dpr;ctx.shadowOffsetY=12*dpr;
   ctx.fillStyle=R.b.color||'#27395e';
   const x1=lx<0?lx-thick-5:-4, x2=rx>0?rx+thick+5:4;
@@ -711,6 +724,7 @@ function draw(){
   const edges=(x,sgn,t)=>{for(let i=Math.round(t);i>0;i--){ctx.fillStyle=i%2?'#e9e4d6':'#bdb6a4';ctx.fillRect(sgn>0?x+i-1:x-i,Math.min(i*.35,4),1.2,H-Math.min(i*.7,8))}};
   if(rx>0)edges(W,1,Math.max(1,thick*(1-done)));
   if(lx<0)edges(-W,-1,Math.max(1,thick*done));
+  }
 
   if(spread&&exists(leftN)){drawPage(leftN,-W);gutter(-1)}
   if(!T){
@@ -883,7 +897,26 @@ $('tone').onclick=()=>{const k=Object.keys(TONES);tone=k[(k.indexOf(tone)+1)%k.l
 const applySound=()=>$('sound').textContent='الصوت: '+(soundOn?'شغال':'مقفول');
 $('sound').onclick=()=>{soundOn=!soundOn;pref.set('sound',soundOn?'1':'0');applySound()};
 $('flipdir').onclick=()=>{if(!R)return;finish();R.dir=R.dir==='rtl'?'ltr':'rtl';R.b.dir=R.dir;save(findBook(R.b.id)||R.b,{dir:R.dir});applyDirUI();draw()};
-$('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():$('reader').requestFullscreen?.();if(!p)toast('ملء الشاشة مش متاح على الجهاز ده.');else p.catch(()=>toast('ملء الشاشة مش متاح هنا.'))};
+let idleT,nativeFull=false;
+function isFull(){return $('reader').classList.contains('full')}
+function wakeBar(){if(!isFull())return;$('fsbar').classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>$('fsbar').classList.add('idle'),2500)}
+function setFull(on){
+  if(on===isFull())return;
+  $('reader').classList.toggle('full',on);$('fsbar').hidden=!on;
+  if(on){
+    $('zoom').hidden=true;wakeBar();
+    /* where the browser has no real full screen (iPhone), the book still fills the whole page */
+    try{$('reader').requestFullscreen?.()?.then(()=>{nativeFull=true;if(!isFull())document.exitFullscreen().catch(()=>{})}).catch(()=>{})}catch{}
+  }else{
+    nativeFull=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  }
+  if(R){finish();down=null;layout();cv.focus({preventScroll:true})}
+}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&nativeFull)setFull(false)});
+$('full').onclick=()=>setFull(true);
+$('fsexit').onclick=()=>setFull(false);
+$('stage').addEventListener('pointermove',wakeBar);
+$('stage').addEventListener('pointerdown',wakeBar);
 $('back').onclick=closeBook;
 $('next').onclick=()=>go(true);
 $('prev').onclick=()=>go(false);
@@ -896,7 +929,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('menu').hidden){closeMenu();return}
   if(e.key==='Escape'&&!$('pick').hidden){closePick();return}
   if(!R)return;
-  if(e.key==='Escape'){if(!$('zoom').hidden)$('zoom').hidden=true;else closeBook();return}
+  if(e.key==='Escape'){if(!$('zoom').hidden)$('zoom').hidden=true;else if(isFull())setFull(false);else closeBook();return}
   if(e.target.tagName==='INPUT'||!$('zoom').hidden)return;
   if(e.key===' '&&e.target.tagName==='BUTTON')return;
   const rtl=R.dir==='rtl';
