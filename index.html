@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#160c07">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>مكتبتي</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
@@ -30,6 +34,7 @@ body{background:var(--wall);color:var(--ink);font-family:var(--body);font-size:1
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:.45rem .85rem}
 button:disabled{opacity:.4;cursor:default}
+.btn{display:inline-block;color:inherit;text-decoration:none;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:.45rem .85rem}
 :focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .wrap{max-width:1080px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;margin-bottom:18px}
@@ -174,6 +179,8 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
         <div class="seg" role="group" aria-label="شكل العرض">
           <button id="vHall" aria-pressed="true">المكتبة</button><button id="vCovers" aria-pressed="false">أغلفة</button>
         </div>
+        <a class="btn" id="freebooks" href="https://www.safahat.org/" target="_blank" rel="noopener">كتب مجانية</a>
+        <button id="install" hidden>ثبّت التطبيق</button>
         <button class="primary" id="add">+ ضيف كتاب</button>
         <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
       </div>
@@ -1237,6 +1244,35 @@ function grabBookmark(e){
 cv.addEventListener('pointermove',e=>{if(rope.held&&e.pointerId===rope.held.id){const r=cv.getBoundingClientRect();rope.held.x=e.clientX-r.left;rope.held.y=e.clientY-r.top}});
 for(const k of ['pointerup','pointercancel'])cv.addEventListener(k,e=>{if(rope.held&&e.pointerId===rope.held.id)rope.held=null});
 
+/* ---------- installed app: PDFs shared from the phone land on the shelf (website only) ---------- */
+let taking=false;
+async function takeShared(){
+  if(taking||!window.caches||!hasPdf())return;taking=true;
+  try{
+    const box=await caches.open('maktaba-inbox');
+    for(let keys=await box.keys();keys.length;keys=await box.keys()){
+      if(R)closeBook();
+      for(const key of keys){
+        const res=await box.match(key);
+        if(res){const name=decodeURIComponent(res.headers.get('x-name')||'')||'كتاب.pdf';await addFiles([new File([await res.blob()],name,{type:res.headers.get('content-type')||''})])}
+        await box.delete(key);
+      }
+    }
+  }catch{toast('مقدرتش أستلم الملف. ضيفه من زرار «ضيف كتاب».')}finally{taking=false}
+}
+function startApp(){
+  if(!document.querySelector('link[rel="manifest"]')||!('serviceWorker' in navigator))return;
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  let prompt=null;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;$('install').hidden=false});
+  $('install').onclick=async()=>{if(!prompt)return;const p=prompt;prompt=null;$('install').hidden=true;p.prompt()};
+  addEventListener('appinstalled',()=>{$('install').hidden=true;toast('اتثبّت. من أي ملف PDF دوس مشاركة واختار «مكتبتي».',8000)});
+  const failed=new URLSearchParams(location.search).get('shared')==='error';
+  if(location.search.includes('shared='))history.replaceState(null,'',location.pathname);
+  if(failed)toast('الملف اللي اتشارك ماوصلش. جرّب تاني أو ضيفه من زرار «ضيف كتاب».',7000);
+  addEventListener('focus',takeShared);
+}
+
 /* library events */
 $('add').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';addFiles(f)};
@@ -1255,13 +1291,14 @@ new ResizeObserver(()=>{if(!R)return;clearTimeout(rsT);rsT=setTimeout(()=>{if(!R
 addEventListener('pagehide',flushProgress);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushProgress()});
 
-applyTone();applySound();setView(view);
+applyTone();applySound();setView(view);startApp();
 (async()=>{
   try{
     const keys=await idb('books','readonly',o=>o.getAllKeys());
     for(const k of keys){const b=await get('books',k);if(b)local.set(k,b)}
   }catch{}
   loadedLocal=true;renderShelves();
+  if(document.querySelector('link[rel="manifest"]'))takeShared();
 })();
 cloudReady.then(renderShelves);
 })();
