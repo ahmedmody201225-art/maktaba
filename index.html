@@ -1402,7 +1402,7 @@ async function textLines(doc,n){
     return {rtl,units};
   });
   const all=items.map(i=>i.s).join(' '),letters=(all.match(/\p{L}/gu)||[]).length;
-  const bad=(all.match(/[�-\u0001-\u0008]/g)||[]).length,words=all.split(/\s+/).filter(Boolean);
+  const bad=(all.match(/[\uFFFD\uE000-\uF8FF\u0001-\u0008]/g)||[]).length,words=all.split(/\s+/).filter(Boolean);
   const junk=bad>(letters+bad)*.15;
   let picture=false;
   if(letters<80){try{const ops=await page.getOperatorList(),O=pdfjsLib.OPS,img=[O.paintImageXObject,O.paintJpegXObject,O.paintInlineImageXObject,O.paintImageMaskXObject].filter(v=>v!==undefined);picture=ops.fnArray.some(f=>img.includes(f))}catch{}}
