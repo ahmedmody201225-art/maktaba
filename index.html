@@ -142,7 +142,11 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 #audiobar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:4;width:min(640px,calc(100% - 16px));padding:8px 10px;display:flex;flex-direction:column;gap:6px}
 #aline{margin:0;font-size:.9rem;line-height:1.5;height:3em;overflow:hidden;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .abtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-#avoice{max-width:11rem;font:inherit;font-size:.8rem;background:#222;color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:.2rem}
+#aopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;font-size:.78rem;max-height:34vh;overflow:auto}
+#aopts label{display:flex;flex-direction:column;gap:3px;min-width:0}
+#aopts select{width:100%;min-width:0;font:inherit;background:#222;color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:.3rem}
+#aopts .chk{flex-direction:row;align-items:center;gap:6px;grid-column:1/-1}
+@media (max-width:520px){#reader #audiobar .abtns{gap:3px}#reader #audiobar .abtns button{font-size:.72rem;padding:.35rem .3rem;white-space:nowrap}}
 #reader #listen#listen[aria-pressed="true"]{background:#d3a548;border-color:#d3a548;color:#1b1204;text-shadow:none}
 @media (max-width:600px){#reader .rtop{gap:4px;padding:6px 10px}#reader .rtop button{font-size:.72rem;padding:.15rem .45rem}}
 #zoom{position:absolute;inset:0;background:var(--desk);z-index:5;display:flex;flex-direction:column}
@@ -215,12 +219,19 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
       <div id="loading" hidden></div>
       <div id="audiobar" hidden role="group" aria-label="القراءة الصوتية">
         <p id="aline" dir="auto" aria-live="off"></p>
+        <div id="aopts" hidden>
+          <label>لغة القراءة<select id="alang"></select></label>
+          <label id="avoicebox">الصوت<select id="avoice"></select></label>
+          <label>لغة السكان<select id="aocr"></select></label>
+          <label>مؤقت النوم<select id="asleep"><option value="0">مقفول</option><option value="10">10 دقايق</option><option value="20">20 دقيقة</option><option value="30">30 دقيقة</option><option value="60">ساعة</option></select></label>
+          <label class="chk"><input type="checkbox" id="aforce">اقرا من صورة الصفحة (لو النطق ملخبط)</label>
+        </div>
         <div class="abtns">
           <button id="aplay">تشغيل</button>
-          <button id="aback">الجملة اللي فاتت</button>
-          <button id="afwd">الجملة الجاية</button>
+          <button id="aback">اللي فاتت</button>
+          <button id="afwd">الجاية</button>
           <button id="arate">السرعة: 1×</button>
-          <select id="avoice" aria-label="الصوت" hidden></select>
+          <button id="amore" aria-expanded="false">خيارات</button>
           <button id="aclose">قفل</button>
         </div>
       </div>
@@ -291,11 +302,11 @@ let toastT;
 function toast(msg,ms=4500){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);if(ms)toastT=setTimeout(()=>t.hidden=true,ms)}
 
 /* ---------- storage ---------- */
-const mem={books:new Map(),files:new Map(),marks:new Map()};
+const mem={books:new Map(),files:new Map(),marks:new Map(),ocr:new Map()};
 let idbP=new Promise(res=>{
   try{
-    const r=indexedDB.open('maktaba',2);
-    r.onupgradeneeded=()=>{for(const n of ['books','files','marks'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n)};
+    const r=indexedDB.open('maktaba',3);
+    r.onupgradeneeded=()=>{for(const n of ['books','files','marks','ocr'])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n)};
     r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();res(r.result)}; r.onerror=()=>res(null); r.onblocked=()=>res(null);
     setTimeout(()=>res(null),3000);
   }catch{res(null)}
@@ -632,7 +643,7 @@ $('mdel').onclick=async()=>{
     if(b.cloud&&col){
       try{const m=await col.doc(b.id).collection('marks').get();for(const d of m.docs)await col.doc(b.id).collection('marks').doc(d.id).delete()}catch{}
       await col.doc(b.id).delete();cloud.delete(b.id);if(b.assetId&&assets)assets.delete(b.assetId).catch(()=>{})}
-    local.delete(b.id);await del('books',b.id);await del('files',b.id);await del('marks',b.id);toast('الكتاب اتمسح.');
+    local.delete(b.id);await del('books',b.id);await del('files',b.id);await del('marks',b.id);await del('ocr',IDBKeyRange.bound(b.id+'|',b.id+'|\uffff'));toast('الكتاب اتمسح.');
   }catch{toast('المسح ماتمّش. جرّب تاني.')}
   renderShelves();
 };
@@ -749,7 +760,7 @@ function drawPage(n,x0,alpha){
   if(rtl){ctx.translate(2*x0+W,0);ctx.scale(-1,1)}
   if(alpha!==undefined){ctx.translate(2*x0+W,0);ctx.scale(-1,1);ctx.globalAlpha=alpha}
   const img=R.cache.get(n);
-  if(img){const k=Math.min(W/img.width,H/img.height),w=img.width*k,h=img.height*k;ctx.drawImage(img,x0+(W-w)/2,(H-h)/2,w,h);if(alpha===undefined)paintMarks(ctx,n,x0+(W-w)/2,(H-h)/2,w,h)}
+  if(img){const k=Math.min(W/img.width,H/img.height),w=img.width*k,h=img.height*k;ctx.drawImage(img,x0+(W-w)/2,(H-h)/2,w,h);if(alpha===undefined){paintMarks(ctx,n,x0+(W-w)/2,(H-h)/2,w,h);paintReading(ctx,n,x0+(W-w)/2,(H-h)/2,w,h)}}
   else if(alpha===undefined){ctx.fillStyle='#999';ctx.textAlign='center';ctx.font='24px Tahoma';ctx.fillText('…',x0+W/2,H/2)}
   ctx.restore();
 }
@@ -923,7 +934,7 @@ function release(e,cancel){
   if(pen.stroke&&e.pointerId===pen.stroke.id){penUp();return}
   if(!down||e.pointerId!==down.id)return;
   const s=down;down=null;if(!R)return;
-  if(!s.moved){if(!cancel)go(s.fwd);return}
+  if(!s.moved){if(!cancel&&!tapRead(s.p))go(s.fwd);return}
   const T=R.turn;if(!T||!T.drag)return;
   const v=e.timeStamp-s.t<120?s.v:0;
   let turned;
@@ -1008,7 +1019,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('pick').hidden){closePick();return}
   if(!R)return;
   if(e.key==='Escape'){if(!$('zoom').hidden)$('zoom').hidden=true;else if(pen.on)setPen(false);else if(tts.open)closeAudio();else if(isFull())setFull(false);else closeBook();return}
-  if(e.target.tagName==='INPUT'||!$('zoom').hidden)return;
+  if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||!$('zoom').hidden)return;
   if(e.key===' '&&e.target.tagName==='BUTTON')return;
   const rtl=R.dir==='rtl';
   if(e.key==='ArrowLeft'){e.preventDefault();go(rtl)}
@@ -1291,58 +1302,347 @@ function startApp(){
   addEventListener('focus',takeShared);
 }
 
-/* ---------- read aloud ---------- */
-const synth=window.speechSynthesis;
-const RATES=[.8,1,1.2,1.5];
+/* ---------- read aloud: which language is this? ---------- */
 const AR=/[؀-ۿﭐ-﷿ﹰ-﻿]/g;
-const tts={open:false,playing:false,gen:0,page:0,chunks:[],i:0,empties:0,turning:false,rate:+pref.get('rate','1'),lang:'ar',utter:null,watch:0,lock:null};
-if(!RATES.includes(tts.rate))tts.rate=1;
-const barSpace=sw=>pen.on?(sw<520?104:60):tts.open?(sw<520?196:130):0;
-/* rebuild reading order from the positions of the text on the page */
-async function pageText(doc,n){
-  const tc=await (await doc.getPage(n)).getTextContent();
-  const items=tc.items.filter(o=>o.str&&o.str.trim()).map(o=>({s:o.str,x:o.transform[4],y:o.transform[5],w:o.width,h:o.height||Math.abs(o.transform[3])||10}));
-  items.sort((a,b)=>b.y-a.y);
-  const lines=[];
-  for(const it of items){const l=lines[lines.length-1];if(l&&Math.abs(l.y-it.y)<Math.max(l.h,it.h)*.5)l.items.push(it);else lines.push({y:it.y,h:it.h,items:[it]})}
-  const out=lines.map(l=>{
-    const all=l.items.map(i=>i.s).join(''),rtl=(all.match(AR)||[]).length>all.length*.3;
-    l.items.sort((a,b)=>rtl?b.x-a.x:a.x-b.x);
-    let text='',prev=null;
-    for(const it of l.items){
-      if(prev){const gap=rtl?prev.x-(it.x+it.w):it.x-(prev.x+prev.w);if(gap>it.h*.15)text+=' '}
-      /* "1." inside an Arabic line is stored as ".1" */
-      text+=rtl?it.s.replace(/^([.,:;!?]+)(\p{N}+)$/u,'$2$1'):it.s;prev=it;
-    }
-    return text.trim();
-  }).join('\n');
-  return out.normalize('NFKC').replace(/ـ/g,'').replace(/([A-Za-z])-\n(?=[a-z])/g,'$1').replace(/\s+/g,' ').trim();
+const RTL=/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/gu;
+const CJK=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}。、，！？「」『』（）：；]/u;
+const SCRIPTS=Object.entries({ar:'Arabic',he:'Hebrew',latin:'Latin',cyrl:'Cyrillic',el:'Greek',hy:'Armenian',ka:'Georgian',am:'Ethiopic',hi:'Devanagari',bn:'Bengali',pa:'Gurmukhi',gu:'Gujarati',or:'Oriya',ta:'Tamil',te:'Telugu',kn:'Kannada',ml:'Malayalam',si:'Sinhala',th:'Thai',lo:'Lao',bo:'Tibetan',my:'Myanmar',km:'Khmer',ko:'Hangul',syr:'Syriac',dv:'Thaana',iu:'Canadian_Aboriginal',chr:'Cherokee',han:'Han'})
+  .map(([k,n])=>[k,new RegExp('\\p{Script='+n+'}','u')]);
+SCRIPTS.push(['kana',/[\p{Script=Hiragana}\p{Script=Katakana}]/u]);
+const scriptOf=ch=>{for(const [k,re] of SCRIPTS)if(re.test(ch))return k;return ''};
+function countScripts(text){const c={};for(const ch of text.match(/\p{L}/gu)||[]){const s=scriptOf(ch);if(s)c[s]=(c[s]||0)+1}return c}
+const mainScript=text=>{const c=countScripts(text);if(c.kana&&c.kana>=(c.han||0)*.1){c.han=(c.han||0)+c.kana;delete c.kana}return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||''};
+/* languages written in Latin letters are told apart by their commonest words and special letters */
+const WORDS=Object.fromEntries(Object.entries({
+en:'the and of to in is that it was for with you are this have not be on he she they his her but from at which',
+fr:'le la les des et est que une un du dans pour qui pas sur avec il elle ce au ne se sont mais nous vous',
+de:'der die das und ist nicht ein eine zu den mit sich des auf für im dem auch es an als er sie von war',
+es:'el la los las de que y en un una es por con para se no su al lo como más pero sus le ya',
+it:'il di che e la per un è non una in sono con del della gli le si nel anche ma come più',
+pt:'o a os as de que e do da em um uma para com não é no na se por mais dos como mas ao',
+nl:'de het een van en is dat op te zijn niet met voor die aan er om ook als maar bij ik je hij',
+sv:'och att det som en på är av för med den till inte om har de ett han men var jag sig från',
+da:'og at det som en på er af for med den til ikke om har de et han men var jeg sig fra',
+no:'og å det som en på er av for med den til ikke om har de et han men var jeg seg fra',
+fi:'ja on ei että se hän oli mutta kuin niin tai ovat joka myös kun mitä olen sitten vain',
+pl:'i w nie na to się że z do jest jak ale po co tak od za przez już czy był jego',
+cs:'a se na je že v to s z do o jako ale jsem by pro byl tak jeho nebo už když',
+sk:'a sa na je že v to s z do o ako ale som by pre bol tak jeho alebo už keď',
+ro:'și de a în la că cu nu pe o un este care din mai pentru să sau dar fost lui',
+hu:'a az és hogy nem is egy de ez van volt meg csak már még mint el ki ha vagy',
+tr:'bir ve bu da de için ile çok ama ben o ne gibi daha en olan olarak sonra kadar değil',
+id:'yang dan di itu dengan untuk tidak ini dari dalam akan pada juga saya ke karena ada mereka kita',
+ms:'yang dan di itu dengan untuk tidak ini daripada dalam akan pada juga saya ke kerana ada mereka boleh',
+vi:'và của là có không được cho một các người trong đã với những này để khi từ tôi',
+sw:'na ya wa kwa ni katika za la kuwa hiyo yake kama pia hii lakini watu sana',
+tl:'ang ng sa na at mga ay ito si ko mo hindi siya para kung may pero',
+hr:'i je u se na da za su od s koji ne to kao bi iz ali sam bio',
+sl:'in je v se na da za so od z ki ne to kot bi iz pa sem bil',
+lt:'ir kad yra tai su iš į ne bet kaip jis ar buvo už po aš',
+lv:'un ir ka ar no uz par bet kā viņš es nav bija tas lai',
+et:'ja on ei et see ta oli aga kui ning või mis ka ma siis veel',
+ca:'el la els les de que i en un una és per amb no es al com més però seva',
+af:'die en van is in dat nie het te vir wat op met hy sy ook maar as was',
+sq:'dhe në të është për një me që nga nuk i e se ka por si më'
+}).map(([k,v])=>[k,new Set(v.split(' '))]));
+const MARKSOF={tr:/[ğışİ]/g,vi:/[ơưđảạấầậắằặẻẹềếệỉịỏọốồộớờợủụứừựỳỵỷ]/g,pl:/[łąęśźż]/g,cs:/[řůě]/g,sk:/[ľôŕĺ]/g,hu:/[őű]/g,de:/ß/g,es:/[ñ¿¡]/g,pt:/[ãõ]/g,ro:/[țșă]/g,sv:/å/g,da:/[øæ]/g,no:/[øæ]/g,fr:/[èêàçœ]/g,lv:/[āēīļņ]/g,lt:/[ėįų]/g};
+function latinScores(text){
+  const low=text.toLowerCase(),words=low.match(/\p{L}+/gu)||[],score={};
+  for(const [k,set] of Object.entries(WORDS)){
+    let n=0;for(const w of words)if(set.has(w))n++;
+    if(MARKSOF[k])n+=Math.min((low.match(MARKSOF[k])||[]).length,words.length*.5)*.6;
+    score[k]=n;
+  }
+  return {score,words:words.length};
 }
-/* short pieces: long utterances get cut off in some browsers */
-function pieces(text){
-  const out=[];
-  for(let s of text.match(/[^.!?؟…؛]+[.!?؟…؛]*/g)||[]){
-    s=s.trim();
-    while(s.length>170){
-      let k=Math.max(s.lastIndexOf('،',170),s.lastIndexOf(',',170));
-      if(k<60)k=s.lastIndexOf(' ',170);if(k<1)k=169;
-      out.push(s.slice(0,k+1).trim());s=s.slice(k+1).trim();
+function guessLang(text,hint=''){
+  const s=mainScript(text),count=re=>(text.match(re)||[]).length;
+  if(!s)return hint;
+  if(s==='han'||s==='kana')return count(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu)||hint==='ja'?'ja':'zh';
+  if(s==='latin'){
+    const {score,words}=latinScores(text);let best=WORDS[hint]?hint:'en';
+    for(const k in score)if(score[k]>score[best])best=k;
+    return score[best]>=Math.max(1,words*.06)?best:(WORDS[hint]?hint:'en');
+  }
+  if(s==='cyrl')return /ў/i.test(text)?'be':/[іїєґ]/i.test(text)?'uk':/[ђћџј]/i.test(text)?'sr':/[ѓќѕ]/i.test(text)?'mk':/[әқұһ]/i.test(text)?'kk':/ъ/i.test(text)&&!/[ыэё]/i.test(text)?'bg':'ru';
+  if(s==='ar'){
+    if(/[ٹڈڑںھہے]/.test(text))return 'ur';
+    if(/[ټډړښځڅ]/.test(text))return 'ps';
+    if(/[ێۆڵڕ]/.test(text))return 'ckb';
+    return count(/[پچژگ]/g)>count(AR)*.015&&/[یک]/.test(text)?'fa':'ar';
+  }
+  if(s==='hi')return /ळ|आहे/.test(text)?'mr':/लाई|छन्|हुन्छ/.test(text)?'ne':'hi';
+  return s;
+}
+let names;
+function langName(code){try{names??=new Intl.DisplayNames(['ar'],{type:'language'});return names.of(code)||code}catch{return code}}
+
+/* ---------- read aloud: the text of a page and where each part sits ---------- */
+/* from the text stored inside the PDF */
+async function textLines(doc,n){
+  const page=await doc.getPage(n),vp=page.getViewport({scale:1}),tc=await page.getTextContent();
+  const items=tc.items.filter(o=>o.str&&o.str.trim()).map(o=>{
+    const t=pdfjsLib.Util.transform(vp.transform,o.transform);
+    return {s:o.str,x:t[4],y:t[5],w:o.width,h:Math.hypot(t[2],t[3])||10};
+  });
+  items.sort((a,b)=>a.y-b.y);
+  const rows=[];
+  for(const it of items){const l=rows[rows.length-1];if(l&&Math.abs(l.y-it.y)<Math.max(l.h,it.h)*.5)l.items.push(it);else rows.push({y:it.y,h:it.h,items:[it]})}
+  const lines=rows.map(l=>{
+    const all=l.items.map(i=>i.s).join(''),rtl=(all.match(RTL)||[]).length>all.length*.3;
+    l.items.sort((a,b)=>rtl?b.x-a.x:a.x-b.x);
+    let prev=null;
+    const units=l.items.map(it=>{
+      const gap=prev?(rtl?prev.x-(it.x+it.w):it.x-(prev.x+prev.w)):0;
+      const space=!!prev&&(gap>it.h*.15||/\s$/.test(prev.s)||/^\s/.test(it.s));prev=it;
+      /* "1." inside an Arabic line is stored as ".1" */
+      const s=rtl?it.s.replace(/^([.,:;!?]+)(\p{N}+)$/u,'$2$1'):it.s;
+      return {s,space,box:[it.x/vp.width,(it.y-it.h*.9)/vp.height,(it.x+it.w)/vp.width,(it.y+it.h*.3)/vp.height]};
+    });
+    return {rtl,units};
+  });
+  const all=items.map(i=>i.s).join(' '),letters=(all.match(/\p{L}/gu)||[]).length;
+  const bad=(all.match(/[�-\u0001-\u0008]/g)||[]).length,words=all.split(/\s+/).filter(Boolean);
+  const junk=bad>(letters+bad)*.15;
+  let picture=false;
+  if(letters<80){try{const ops=await page.getOperatorList(),O=pdfjsLib.OPS,img=[O.paintImageXObject,O.paintJpegXObject,O.paintInlineImageXObject,O.paintImageMaskXObject].filter(v=>v!==undefined);picture=ops.fnArray.some(f=>img.includes(f))}catch{}}
+  return {lines,letters,scan:junk||letters<2||(letters<80&&picture),words:words.length};
+}
+
+/* from the picture of the page, for scanned books (runs on the reader's own device) */
+const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
+/* recognition language code : standard language code */
+const OCRL=Object.fromEntries(('afr:af amh:am ara:ar asm:as aze:az bel:be ben:bn bod:bo bos:bs bul:bg cat:ca ceb:ceb ces:cs chi_sim:zh-Hans chi_tra:zh-Hant chr:chr cym:cy dan:da deu:de dzo:dz ell:el eng:en epo:eo est:et eus:eu fas:fa fin:fi fra:fr gle:ga glg:gl guj:gu hat:ht heb:he hin:hi hrv:hr hun:hu hye:hy iku:iu ind:id isl:is ita:it jav:jv jpn:ja kan:kn kat:ka kaz:kk khm:km kir:ky kor:ko kur:ku lao:lo lat:la lav:lv lit:lt mal:ml mar:mr mkd:mk mlt:mt msa:ms mya:my nep:ne nld:nl nor:no ori:or pan:pa pol:pl por:pt pus:ps ron:ro rus:ru san:sa sin:si slk:sk slv:sl spa:es sqi:sq srp:sr swa:sw swe:sv syr:syr tam:ta tel:te tgk:tg tgl:tl tha:th tir:ti tur:tr uig:ug ukr:uk urd:ur uzb:uz vie:vi yid:yi').split(' ').map(x=>x.split(':')));
+const OCRSCRIPT={Arabic:'ara',Latin:'eng',Cyrillic:'rus',Han:'chi_sim',HanS:'chi_sim',HanT:'chi_tra',Japanese:'jpn',Hiragana:'jpn',Katakana:'jpn',Korean:'kor',Hangul:'kor',Devanagari:'hin',Greek:'ell',Hebrew:'heb',Thai:'tha',Bengali:'ben',Tamil:'tam',Telugu:'tel',Kannada:'kan',Malayalam:'mal',Gujarati:'guj',Gurmukhi:'pan',Oriya:'ori',Armenian:'hye',Georgian:'kat',Ethiopic:'amh',Khmer:'khm',Lao:'lao',Myanmar:'mya',Sinhala:'sin',Tibetan:'bod',Syriac:'syr',Canadian_Aboriginal:'iku',Cherokee:'chr',Fraktur:'deu'};
+const ocr={lib:null,worker:null,langs:'',queue:Promise.resolve(),gen:0,page:0,waiting:new Set()};
+const stopped=()=>({stopped:true});
+/* lets a job be abandoned when the reader closes the player */
+const guard=p=>new Promise((res,rej)=>{ocr.waiting.add(rej);p.then(res,rej).finally(()=>ocr.waiting.delete(rej))});
+function stopOcr(){
+  ocr.gen++;ocr.waiting.forEach(rej=>rej(stopped()));ocr.waiting.clear();
+  ocr.worker?.terminate();ocr.worker=null;ocr.langs='';ocr.queue=Promise.resolve();
+}
+function loadTess(){
+  if(window.Tesseract)return Promise.resolve();
+  ocr.lib??=new Promise((res,rej)=>{const s=document.createElement('script');s.src=TESS;s.onload=res;s.onerror=()=>{s.remove();ocr.lib=null;rej(new Error('lib'))};document.head.append(s)});
+  return ocr.lib;
+}
+function ocrProgress(m){
+  if(!tts.playing||!tts.waiting||ocr.page!==tts.waiting)return;
+  $('aline').textContent=m.status==='recognizing text'?`بقرا صورة صفحة ${ocr.page}… ${Math.round(m.progress*100)}%`:'بنزّل أدوات قراءة السكان (أول مرة بس)…';
+}
+function makeWorker(langs,oem,extra){
+  return new Promise((res,rej)=>{
+    const g=ocr.gen;let over=false;
+    const fail=e=>{if(!over){over=true;clearTimeout(t);rej(e)}},t=setTimeout(()=>fail(new Error('timeout')),150000);
+    window.Tesseract.createWorker(langs,oem,{...extra,logger:ocrProgress,errorHandler:e=>fail(new Error(String(e)))}).then(w=>{
+      if(over||g!==ocr.gen){w.terminate();fail(stopped());return}
+      over=true;clearTimeout(t);res(w);
+    },fail);
+  });
+}
+async function detectScript(canvas){
+  const k=Math.min(1,1400/canvas.width),c=document.createElement('canvas');c.width=Math.round(canvas.width*k);c.height=Math.round(canvas.height*k);
+  c.getContext('2d').drawImage(canvas,0,0,c.width,c.height);
+  let w;
+  try{
+    w=await makeWorker('osd',0,{legacyCore:true,legacyLang:true});
+    const {data}=await w.detect(c);
+    return OCRSCRIPT[data.script]||'ara';
+  }catch(e){if(e?.stopped)throw e;return 'ara'}
+  finally{w?.terminate()}
+}
+async function recognize(langs,canvas){
+  if(!ocr.worker||ocr.langs!==langs){
+    ocr.worker?.terminate();ocr.worker=null;
+    ocr.worker=await makeWorker(langs,1,{});ocr.langs=langs;
+  }
+  const {data}=await ocr.worker.recognize(canvas,{},{blocks:true});
+  const lines=[];
+  for(const block of data.blocks||[])for(const par of block.paragraphs)for(const l of par.lines){
+    const mean=l.words.reduce((s,w)=>s+w.confidence,0)/(l.words.length||1);
+    /* inside a clear line even a doubtful word is kept; stray marks from pictures are dropped */
+    const words=l.words.filter(w=>(mean>65||w.confidence>20)&&/[\p{L}\p{N}.,!?؟،؛:()"'«»。、！？-]/u.test(w.text));
+    if(!words.length||mean<35)continue;
+    const all=words.map(w=>w.text).join('');
+    lines.push({rtl:(all.match(RTL)||[]).length>all.length*.3,units:words.map(w=>({s:w.text,space:true,box:[w.bbox.x0/canvas.width,w.bbox.y0/canvas.height,w.bbox.x1/canvas.width,w.bbox.y1/canvas.height]}))});
+  }
+  const text=lines.map(l=>l.units.map(u=>u.s).join(' ')).join(' ');
+  return {lines,text,conf:data.confidence||0};
+}
+function isBlank(canvas){
+  const c=document.createElement('canvas');c.width=c.height=200;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(canvas,0,0,200,200);
+  const d=x.getImageData(0,0,200,200).data;let min=255,max=0;
+  for(let i=0;i<d.length;i+=4){const v=(d[i]+d[i+1]+d[i+2])/3;if(v<min)min=v;if(v>max)max=v}
+  return max-min<24;
+}
+async function ocrNow(r,n,sel){
+  ocr.page=n;
+  const canvas=await renderPdfPage(r.doc,n,1600,2300);
+  if(isBlank(canvas))return [];
+  try{await loadTess()}catch{throw {why:'مقدرتش أنزّل أدوات قراءة السكان. اتأكد من النت ودوس «تشغيل» تاني.'}}
+  /* when the result is doubtful, try again with smaller letters and keep the surer one */
+  const retry=async(langs,res)=>{
+    if(res.conf>=85)return res;
+    const again=await recognize(langs,await renderPdfPage(r.doc,n,1100,1600));
+    return again.conf>res.conf?again:res;
+  };
+  if(sel!=='auto')return (await retry(sel,await recognize(sel,canvas))).lines;
+  const key='ocrauto_'+r.b.id,known=pref.get(key,'');
+  let langs=known||await detectScript(canvas),res=await recognize(langs,canvas);
+  /* the book may change language half way */
+  if(known&&res.conf<45){const other=await detectScript(canvas);if(other!==langs){const again=await recognize(other,canvas);if(again.conf>res.conf){res=again;langs=other}}}
+  /* same alphabet, different language: read again with the right one for better accuracy */
+  if((langs==='eng'||langs==='rus'||langs==='ara')&&(res.text.match(/\p{L}/gu)||[]).length>60){
+    const g=guessLang(res.text),better=Object.keys(OCRL).find(k=>OCRL[k]===g);
+    if(better&&better!==langs){res=await recognize(better,canvas);langs=better}
+  }
+  res=await retry(langs,res);
+  if(res.conf>55&&(res.text.match(/\p{L}/gu)||[]).length>60)pref.set(key,langs);
+  return res.lines;
+}
+function ocrPage(r,n,sel){
+  const g=ocr.gen;
+  const job=ocr.queue.then(()=>{if(g!==ocr.gen||R!==r)throw stopped();return guard(ocrNow(r,n,sel))});
+  ocr.queue=job.catch(()=>{});
+  return job;
+}
+
+/* join the page into one string and remember which part of the page every letter came from */
+function compose(lines){
+  let text='';const spans=[];
+  for(const line of lines){
+    let first=true;
+    for(const u of line.units){
+      const s=u.s.normalize('NFKC').replace(/ـ/g,'').replace(/\s+/g,' ').trim();
+      if(!s)continue;
+      if(text){
+        if(first&&/\p{L}-$/u.test(text)&&/^\p{Ll}/u.test(s)){text=text.slice(0,-1);spans[spans.length-1].b--}
+        else if((first||u.space)&&!(CJK.test(text.at(-1))&&CJK.test(s[0])))text+=' ';
+      }
+      first=false;
+      spans.push({a:text.length,b:text.length+s.length,box:u.box,rtl:line.rtl});text+=s;
     }
-    if(/[\p{L}\p{N}]/u.test(s))out.push(s);
+  }
+  return {text,spans};
+}
+function sentences(text,lang){
+  try{return [...new Intl.Segmenter(lang||undefined,{granularity:'sentence'}).segment(text)].map(x=>[x.index,x.index+x.segment.length])}
+  catch{return [...text.matchAll(/[^.!?؟…。！？।]+[.!?؟…。！？।]*/g)].map(x=>[x.index,x.index+x[0].length])}
+}
+/* a long quotation in another alphabet gets its own voice */
+function byScript(text,a,b){
+  const words=[...text.slice(a,b).matchAll(/\S+/g)].map(m=>({a:a+m.index,b:a+m.index+m[0].length,s:mainScript(m[0])}));
+  const main=mainScript(text.slice(a,b)),runs=[];
+  for(const w of words){
+    const s=w.s||(runs.length?runs[runs.length-1].s:main),last=runs[runs.length-1];
+    if(last&&last.s===s){last.b=w.b;last.n++}else runs.push({a:w.a,b:w.b,s,n:1});
+  }
+  const out=[];
+  for(const r of runs){
+    if(r.n<3&&!CJK.test(text.slice(r.a,r.b)))r.s=main;
+    const last=out[out.length-1];
+    if(last&&last.s===r.s)last.b=r.b;else out.push(r);
+  }
+  return out.map(r=>[r.a,r.b]);
+}
+function rectsFor(spans,a,b){
+  const out=[];
+  for(const s of spans){
+    if(s.b<=a||s.a>=b)continue;
+    const len=Math.max(1,s.b-s.a),f0=(Math.max(a,s.a)-s.a)/len,f1=(Math.min(b,s.b)-s.a)/len,[x0,y0,x1,y1]=s.box,w=x1-x0;
+    const r=s.rtl?[x1-f1*w,y0,x1-f0*w,y1]:[x0+f0*w,y0,x0+f1*w,y1],last=out[out.length-1];
+    if(last&&Math.abs((last[1]+last[3])-(r[1]+r[3]))/2<(r[3]-r[1])*.6){last[0]=Math.min(last[0],r[0]);last[1]=Math.min(last[1],r[1]);last[2]=Math.max(last[2],r[2]);last[3]=Math.max(last[3],r[3])}
+    else out.push(r);
   }
   return out;
 }
-const voicesFor=lang=>synth.getVoices().filter(v=>v.lang.toLowerCase().startsWith(lang));
-const chosenVoice=()=>{const list=voicesFor(tts.lang),want=pref.get('voice_'+tts.lang,'');return list.find(v=>v.voiceURI===want)||list.find(v=>v.default)||list[0]||null};
+function buildModel(r,lines){
+  const {text,spans}=compose(lines),lang=guessLang(text,r.hint||'');
+  if(lang)r.hint=lang;
+  const script=mainScript(text),base=script==='latin'?latinScores(text).score:null,chunks=[];
+  for(const [sa,sb] of sentences(text,lang))for(let [a,b] of byScript(text,sa,sb)){
+    const whole=text.slice(a,b),here=mainScript(whole);
+    let l=lang;
+    if(here&&here!==script)l=guessLang(whole,'');
+    else if(base){const {score}=latinScores(whole);let best=lang;for(const k in score)if(score[k]>(score[best]||0))best=k;if(best!==lang&&score[best]>=3&&score[best]>=2*(score[lang]||0))l=best}
+    /* short pieces: long utterances get cut off in some browsers */
+    while(a<b){
+      while(a<b&&/\s/.test(text[a]))a++;
+      const max=CJK.test(text[a]||'')?90:170;let end=b;
+      if(b-a>max){
+        const part=text.slice(a,a+max);
+        let k=Math.max(...['،',',','、','，',';','؛',':'].map(c=>part.lastIndexOf(c)));
+        if(k<max*.35)k=part.lastIndexOf(' ');if(k<1)k=max-1;
+        end=a+k+1;
+      }
+      const s=text.slice(a,end).trim();
+      if(/[\p{L}\p{N}]/u.test(s))chunks.push({text:s,lang:l,rects:rectsFor(spans,a,end)});
+      a=end;
+    }
+  }
+  return {lang,chunks};
+}
+async function buildPage(r,n){
+  const id=r.b.id,force=pref.get('ocrforce_'+id,'')==='1',t=await textLines(r.doc,n);
+  if(!force&&!t.scan)return buildModel(r,t.lines);
+  const sel=pref.get('ocr_'+id,'auto'),key=id+'|'+n,saved=await get('ocr',key);
+  if(saved&&saved.sel===sel)return buildModel(r,saved.lines);
+  try{
+    if(window.claude)throw {why:'الصفحة دي صورة (سكان)، وقراءة السكان مش بتشتغل جوه Claude. افتح المكتبة من موقعك على GitHub.'};
+    const lines=await ocrPage(r,n,sel);
+    if(lines.length)put('ocr',key,{sel,lines});
+    return buildModel(r,lines);
+  }catch(e){
+    if(e?.stopped)throw e;
+    if(!force&&t.letters>=2)return buildModel(r,t.lines);
+    throw e?.why?e:{why:'مقدرتش أقرا صورة الصفحة. اتأكد من النت أو اختار «لغة السكان» من الخيارات، وجرّب تاني.'};
+  }
+}
+function prepare(r,n){
+  r.models??=new Map();r.done??=new Map();
+  let p=r.models.get(n);
+  if(!p){
+    p=buildPage(r,n).then(m=>{if(r.models.get(n)===p)r.done.set(n,m);return m},e=>{if(r.models.get(n)===p)r.models.delete(n);throw e});
+    r.models.set(n,p);
+  }
+  return p;
+}
+
+/* ---------- read aloud: the player ---------- */
+const synth=window.speechSynthesis;
+const RATES=[.6,.8,1,1.2,1.5,1.8];
+const tts={open:false,playing:false,gen:0,page:0,waiting:0,chunks:[],i:0,from:0,empties:0,turning:false,rate:+pref.get('rate','1'),lang:'',main:'',utter:null,watch:0,lock:null,sleep:0,skipped:new Set()};
+if(!RATES.includes(tts.rate))tts.rate=1;
+const barSpace=sw=>pen.on?(sw<520?104:60):tts.open?(sw<520?196:130):0;
+const ALIAS={iw:'he',in:'id',nb:'no',nn:'no',cmn:'zh',yue:'zh',fil:'tl',ji:'yi'};
+const baseOf=l=>{const b=String(l).toLowerCase().split(/[-_]/)[0];return ALIAS[b]||b};
+const voicesFor=lang=>synth.getVoices().filter(v=>baseOf(v.lang)===lang);
+const rank=v=>(/natural|neural|online|enhanced|premium/i.test(v.name)?4:0)+(/google/i.test(v.name)?2:0)+(v.default?1:0)-(/yue|[-_]HK/i.test(v.lang)?3:0);
+const chosenVoice=lang=>{const list=voicesFor(lang),want=pref.get('voice_'+lang,'');return list.find(v=>v.voiceURI===want)||list.sort((a,b)=>rank(b)-rank(a))[0]||null};
+const forced=()=>R?pref.get('say_'+R.b.id,''):'';
+function option(value,label,selected){const o=el('option',null,label);o.value=value;o.selected=!!selected;return o}
+function fillSelect(id,first,codes,current){
+  const list=codes.map(([v,code])=>[v,langName(code)]).sort((a,b)=>a[1].localeCompare(b[1],'ar'));
+  $(id).replaceChildren(option(first[0],first[1],current===first[0]),...list.map(([v,name])=>option(v,name,v===current)));
+}
 function paintAudio(){
   $('audiobar').hidden=!tts.open;
   $('listen').setAttribute('aria-pressed',tts.open);
   $('aplay').textContent=tts.playing?'إيقاف مؤقت':'تشغيل';
   $('arate').textContent='السرعة: '+tts.rate+'×';
-  if(!tts.open)return;
-  const list=voicesFor(tts.lang),cur=chosenVoice();
-  $('avoice').hidden=list.length<2;
-  $('avoice').replaceChildren(...list.map(v=>{const o=el('option',null,v.name);o.value=v.voiceURI;o.selected=v===cur;return o}));
+  if(!tts.open||!R||$('aopts').hidden)return;
+  const say=forced(),have=[...new Set(synth.getVoices().map(v=>baseOf(v.lang)))];
+  if(say&&!have.includes(say))have.push(say);
+  fillSelect('alang',['',tts.lang&&!say?'تلقائي ('+langName(tts.lang)+')':'تلقائي'],have.map(c=>[c,c]),say);
+  const lang=say||tts.lang,list=lang?voicesFor(lang):[],cur=lang?chosenVoice(lang):null;
+  $('avoicebox').hidden=list.length<2;
+  $('avoice').replaceChildren(...list.map(v=>option(v.voiceURI,v.name,v===cur)));
+  const scan=pref.get('ocr_'+R.b.id,'auto');
+  fillSelect('aocr',['auto','تلقائي'],Object.entries(OCRL),scan);
+  $('aocr').options[0].after(option('ara+eng','العربية + الإنجليزية',scan==='ara+eng'));
+  $('aforce').checked=pref.get('ocrforce_'+R.b.id,'')==='1';
+  $('asleep').value=String(tts.sleep);
 }
 async function awake(on){
   try{
@@ -1359,42 +1659,66 @@ const firstVisible=()=>inView(R.page)?R.page:pageOf(R.pos);
 async function readPage(n){
   const r=R,g=tts.gen;
   if(!r||!tts.playing)return;
-  if(n>r.pages){pauseAudio('خلص الكتاب.');tts.page=0;return}
-  $('aline').textContent='بجهّز صفحة '+n+'…';
-  let text='';
-  try{text=await pageText(r.doc,n)}catch{}
+  if(n>r.pages){tts.page=0;tts.waiting=0;pauseAudio('خلص الكتاب.');draw();return}
+  tts.waiting=n;$('aline').textContent='بجهّز صفحة '+n+'…';
+  let m;
+  try{m=await prepare(r,n)}
+  catch(e){
+    if(R!==r||g!==tts.gen)return;
+    /* an earlier request for this page was abandoned: ask again */
+    if(e?.stopped){readPage(n);return}
+    pauseAudio(e?.why||'مقدرتش أقرا الصفحة دي.');return;
+  }
   if(R!==r||g!==tts.gen)return;
-  const list=pieces(text);
-  if(!list.length){
-    if(++tts.empties>=5){tts.page=0;pauseAudio('مفيش نص يتقري هنا. غالبًا الصفحات دي صور (سكان)، والقراءة الصوتية محتاجة كتاب فيه نص.');return}
+  if(!m.chunks.length){
+    if(++tts.empties>=5){tts.page=0;tts.waiting=0;pauseAudio('مالقيتش كلام يتقري في آخر 5 صفحات. لو دي صفحات سكان، اختار «لغة السكان» من الخيارات.');return}
     return readPage(n+1);
   }
-  tts.empties=0;
-  const lang=(text.match(AR)||[]).length>text.length*.25?'ar':'en';
-  if(lang!==tts.lang){tts.lang=lang;paintAudio()}
+  tts.empties=0;tts.waiting=0;tts.main=m.lang;
   finish();
+  tts.page=n;tts.chunks=m.chunks;tts.i=tts.from<0?m.chunks.length-1:0;tts.from=0;
   if(!inView(n)){
-    tts.turning=true;tts.page=n;
+    tts.turning=true;
     if($('zoom').hidden&&posOf(n)===R.pos+1)go(true);else{$('zoom').hidden=true;jump(n)}
   }
-  tts.page=n;tts.chunks=list;tts.i=0;speakNext();
+  speakNext();
+  /* get the next page ready while this one is being read */
+  if(n<r.pages)prepare(r,n+1).catch(()=>{});
 }
 function speakNext(){
   if(!R||!tts.playing)return;
   if(tts.i>=tts.chunks.length){readPage(tts.page+1);return}
-  const voices=synth.getVoices(),voice=chosenVoice();
-  if(voices.length&&!voice){pauseAudio(tts.lang==='ar'?'جهازك مفيهوش صوت عربي. ثبّت اللغة العربية من إعدادات «تحويل النص إلى كلام» وجرّب تاني.':'جهازك مفيهوش صوت إنجليزي.');return}
-  const g=++tts.gen,text=tts.chunks[tts.i],u=new SpeechSynthesisUtterance(text);
+  const c=tts.chunks[tts.i],say=forced(),lang=say||c.lang||tts.main||'ar';
+  const voices=synth.getVoices(),voice=chosenVoice(lang);
+  if(lang!==tts.lang){tts.lang=lang;paintAudio()}
+  if(voices.length&&!voice){
+    /* a short passage in a missing language is skipped; the book's own language stops the player */
+    if(!say&&lang!==tts.main&&voicesFor(tts.main).length){
+      if(!tts.skipped.has(lang)){tts.skipped.add(lang);toast('عدّيت كلام باللغة '+langName(lang)+' لأن جهازك مفيهوش صوت ليها.')}
+      tts.i++;speakNext();return;
+    }
+    $('aline').textContent='';
+    pauseAudio('جهازك مفيهوش صوت للغة: '+langName(lang)+'. ثبّته من إعدادات «تحويل النص إلى كلام» في الموبايل، أو اختار لغة تانية من «خيارات».');return;
+  }
+  const g=++tts.gen,u=new SpeechSynthesisUtterance(c.text);
   if(voice)u.voice=voice;
-  u.lang=voice?voice.lang:(tts.lang==='ar'?'ar-SA':'en-US');u.rate=tts.rate;
+  u.lang=voice?voice.lang:({ar:'ar-SA',en:'en-US',zh:'zh-CN'}[lang]||lang);u.rate=tts.rate;
   const fail=()=>pauseAudio('الصوت مااشتغلش على المتصفح ده. جرّب Chrome، واتأكد إن صوت الجهاز عالي ومتثبت فيه صوت للغة الكتاب.');
   u.onstart=()=>{if(g===tts.gen)clearTimeout(tts.watch)};
   u.onend=()=>{if(g!==tts.gen)return;clearTimeout(tts.watch);tts.i++;speakNext()};
   u.onerror=e=>{if(g!==tts.gen||e.error==='interrupted'||e.error==='canceled')return;fail()};
   tts.utter=u;
-  $('aline').textContent=text;
-  clearTimeout(tts.watch);tts.watch=setTimeout(()=>{if(g===tts.gen){fail()}},8000);
+  $('aline').textContent=c.text;draw();
+  clearTimeout(tts.watch);tts.watch=setTimeout(()=>{if(g===tts.gen){fail()}},10000);
   synth.speak(u);
+}
+/* colour the sentence being read, on the page itself */
+function paintReading(c,n,x,y,w,h){
+  if(!tts.open||n!==tts.page)return;
+  const s=tts.chunks[tts.i];if(!s)return;
+  c.save();c.globalCompositeOperation='multiply';c.fillStyle='rgba(80,165,255,.36)';
+  for(const [x0,y0,x1,y1] of s.rects)c.fillRect(x+x0*w-2,y+y0*h,(x1-x0)*w+4,(y1-y0)*h);
+  c.restore();
 }
 /* start again from the current sentence or from another page */
 function restart(page){
@@ -1402,43 +1726,80 @@ function restart(page){
   const g=tts.gen;
   setTimeout(()=>{if(g!==tts.gen||!tts.playing)return;if(page){tts.empties=0;readPage(page)}else speakNext()},80);
 }
+/* phones only allow sound that begins inside a tap (call after restart, which clears the queue) */
+function unlockSound(){const warm=new SpeechSynthesisUtterance(' ');warm.volume=0;synth.speak(warm)}
 function playAudio(){
   if(!R||!R.ready)return;
   tts.playing=true;awake(true);paintAudio();
-  restart(tts.page&&inView(tts.page)&&tts.i<tts.chunks.length?0:firstVisible());
-  /* phones only allow sound that begins inside a tap (after restart, which cancels the queue) */
-  const warm=new SpeechSynthesisUtterance(' ');warm.volume=0;synth.speak(warm);
+  if(tts.page&&inView(tts.page)&&tts.i<tts.chunks.length){tts.waiting=0;restart(0)}
+  else restart(tts.waiting&&(inView(tts.waiting)||inView(tts.page))?tts.waiting:firstVisible());
+  unlockSound();
 }
+function forgetPage(){tts.page=0;tts.waiting=0;tts.chunks=[];tts.i=0;tts.from=0}
 function openAudio(){
   if(!synth||!window.SpeechSynthesisUtterance){toast('المتصفح ده مش بيدعم القراءة الصوتية.');return}
   if(!R||!R.ready)return;
   if(tts.open){closeAudio();return}
   setPen(false);finish();$('zoom').hidden=true;
-  tts.open=true;tts.page=0;tts.chunks=[];tts.i=0;layout();playAudio();
+  tts.open=true;tts.lang='';tts.skipped.clear();forgetPage();$('aopts').hidden=true;$('amore').setAttribute('aria-expanded','false');layout();playAudio();
 }
 function closeAudio(){
   if(!tts.open)return;
-  hush();tts.open=false;tts.playing=false;tts.page=0;awake(false);paintAudio();$('aline').textContent='';
+  hush();stopOcr();sleepIn(0);tts.open=false;tts.playing=false;forgetPage();awake(false);paintAudio();$('aline').textContent='';
   if(R)layout();
 }
 /* the reader turned the page by hand: follow them */
 function followReader(){
-  if(!tts.open||!tts.page)return;
-  if(inView(tts.page)){tts.turning=false;return}
-  if(tts.turning)return;
-  tts.page=0;if(tts.playing)restart(firstVisible());
+  if(!tts.open||!(tts.page||tts.waiting))return;
+  if(tts.page&&inView(tts.page)){tts.turning=false;return}
+  if(tts.turning||(tts.waiting&&inView(tts.waiting)))return;
+  forgetPage();if(tts.playing)restart(firstVisible());
 }
 function stepAudio(d){
   if(!tts.page)return;
-  tts.i=clamp(tts.i+d,0,tts.chunks.length);$('aline').textContent=tts.chunks[tts.i]||'';
+  if(d<0&&tts.i<=0&&tts.page>1&&tts.playing){tts.from=-1;const p=tts.page-1;tts.turning=true;restart(p);return}
+  tts.i=clamp(tts.i+d,0,tts.chunks.length);$('aline').textContent=tts.chunks[tts.i]?.text||'';draw();
   if(tts.playing)restart(0);
+}
+/* a tap on a sentence starts reading from there */
+function tapRead(p){
+  if(!tts.open||!R.done)return false;
+  const {W,H}=R,rtl=R.dir==='rtl';
+  const shown=R.spread?[[2*R.pos,-W],[2*R.pos+1,0]]:[[R.pos,0]];
+  for(const [n,x0] of shown){
+    const m=R.done.get(n),img=R.cache.get(n);if(!m||!img||p.x<x0||p.x>x0+W)continue;
+    const k=Math.min(W/img.width,H/img.height),w=img.width*k,h=img.height*k;
+    const u=((rtl?x0+W-p.x:p.x-x0)-(W-w)/2)/w,v=(p.y-(H-h)/2)/h;
+    const i=m.chunks.findIndex(c=>c.rects.some(([a,b,c2,d])=>u>=a&&u<=c2&&v>=b-.004&&v<=d+.004));
+    if(i<0)continue;
+    hush();tts.page=n;tts.waiting=0;tts.main=m.lang;tts.chunks=m.chunks;tts.i=i;tts.playing=true;awake(true);paintAudio();
+    $('aline').textContent=m.chunks[i].text;draw();restart(0);unlockSound();
+    return true;
+  }
+  return false;
+}
+function sleepIn(min){
+  clearTimeout(tts.sleepT);tts.sleep=min;
+  if(min)tts.sleepT=setTimeout(()=>{tts.sleep=0;pauseAudio('خلص وقت المؤقت.')},min*60000);
+}
+/* the scan settings changed: read the current page again */
+function rescan(){
+  if(!R)return;
+  const page=tts.page&&inView(tts.page)?tts.page:firstVisible();
+  hush();stopOcr();R.models=new Map();R.done=new Map();pref.set('ocrauto_'+R.b.id,'');forgetPage();draw();
+  if(tts.playing)restart(page);
 }
 $('listen').onclick=openAudio;$('fslisten').onclick=openAudio;
 $('aclose').onclick=closeAudio;
 $('aplay').onclick=()=>tts.playing?pauseAudio():playAudio();
 $('aback').onclick=()=>stepAudio(-1);$('afwd').onclick=()=>stepAudio(1);
-$('arate').onclick=()=>{tts.rate=RATES[(RATES.indexOf(tts.rate)+1)%RATES.length];pref.set('rate',tts.rate);paintAudio();if(tts.playing&&tts.page)restart(0)};
-$('avoice').onchange=e=>{pref.set('voice_'+tts.lang,e.target.value);if(tts.playing&&tts.page)restart(0)};
+$('arate').onclick=()=>{tts.rate=RATES[(RATES.indexOf(tts.rate)+1)%RATES.length];pref.set('rate',tts.rate);paintAudio();if(tts.playing&&tts.page&&!tts.waiting)restart(0)};
+$('amore').onclick=()=>{const o=$('aopts');o.hidden=!o.hidden;$('amore').setAttribute('aria-expanded',String(!o.hidden));paintAudio()};
+$('alang').onchange=e=>{if(!R)return;pref.set('say_'+R.b.id,e.target.value);tts.lang='';paintAudio();if(tts.playing&&tts.page&&!tts.waiting){restart(0);unlockSound()}};
+$('avoice').onchange=e=>{pref.set('voice_'+(forced()||tts.lang),e.target.value);if(tts.playing&&tts.page&&!tts.waiting){restart(0);unlockSound()}};
+$('aocr').onchange=e=>{if(!R)return;pref.set('ocr_'+R.b.id,e.target.value);rescan()};
+$('aforce').onchange=e=>{if(!R)return;pref.set('ocrforce_'+R.b.id,e.target.checked?'1':'');rescan()};
+$('asleep').onchange=e=>sleepIn(+e.target.value);
 synth?.addEventListener?.('voiceschanged',()=>{if(tts.open)paintAudio()});
 addEventListener('pagehide',()=>synth?.cancel());
 
