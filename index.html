@@ -139,6 +139,11 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 #reader #hlcolors button{width:30px;height:30px;padding:0;border-radius:50%;background:var(--dot);border:2px solid transparent}
 #reader #hlcolors button[aria-pressed="true"]{border-color:#fff;box-shadow:0 0 0 2px #d3a548}
 #reader #hlerase[aria-pressed="true"],#reader #hl[aria-pressed="true"]{background:#d3a548;border-color:#d3a548;color:#1b1204}
+#audiobar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:4;width:min(640px,calc(100% - 16px));padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+#aline{margin:0;font-size:.9rem;line-height:1.5;height:3em;overflow:hidden;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.abtns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#avoice{max-width:11rem;font:inherit;font-size:.8rem;background:#222;color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:.2rem}
+#reader #listen#listen[aria-pressed="true"]{background:#d3a548;border-color:#d3a548;color:#1b1204;text-shadow:none}
 @media (max-width:600px){#reader .rtop{gap:4px;padding:6px 10px}#reader .rtop button{font-size:.72rem;padding:.15rem .45rem}}
 #zoom{position:absolute;inset:0;background:var(--desk);z-index:5;display:flex;flex-direction:column}
 #zbar{display:flex;gap:6px;justify-content:center;padding:6px}
@@ -151,10 +156,12 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 #backdrop{position:absolute;inset:-60px;z-index:-2;background-position:center;background-size:cover;filter:blur(22px) saturate(1.5) brightness(.72)}
 #reader::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(0,0,0,.14) 38%,rgba(0,0,0,.34))}
 #reader.full #backdrop{filter:blur(30px) saturate(1.4) brightness(.55)}
-#reader .rtop,#reader .rbot,#reader #hlbar,#reader #zbar,#reader #fsbar{background:rgba(18,18,22,.44);border:1px solid rgba(255,255,255,.24);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.22);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+#reader .rtop,#reader .rbot,#reader #hlbar,#reader #audiobar,#reader #zbar,#reader #fsbar{background:rgba(18,18,22,.44);border:1px solid rgba(255,255,255,.24);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.22);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 #reader .rtop,#reader .rbot{margin:8px 10px;padding:8px 10px}
 #reader.full .rtop,#reader.full .rbot{display:none}
 #reader #fsbar{padding:5px;gap:5px}
+#reader #fsbar button,#fspage{white-space:nowrap}
+@media (max-width:520px){#reader #fsbar button{font-size:12.5px;padding-inline:9px}}
 #reader button:not(#hlcolors button),#reader #goto{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:10px}
 #reader button:hover:not(:disabled):not(#hlcolors button){background:rgba(255,255,255,.26)}
 #reader #fsbar button{background:rgba(255,255,255,.14)}
@@ -195,6 +202,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
       <button id="hl" aria-pressed="false">ماركر</button>
       <button id="bmBtn">حط الفاصل</button>
       <button id="bmGo" hidden>روح للفاصل</button>
+      <button id="listen" aria-pressed="false">استمع</button>
       <button id="zoomBtn">تكبير</button>
       <button id="tone">ورق: أبيض</button>
       <button id="sound">الصوت: شغال</button>
@@ -205,6 +213,17 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
       <canvas id="cv" tabindex="0" aria-label="صفحات الكتاب، استخدم الأسهم للتقليب"></canvas>
       <canvas id="bm" aria-hidden="true"></canvas>
       <div id="loading" hidden></div>
+      <div id="audiobar" hidden role="group" aria-label="القراءة الصوتية">
+        <p id="aline" dir="auto" aria-live="off"></p>
+        <div class="abtns">
+          <button id="aplay">تشغيل</button>
+          <button id="aback">الجملة اللي فاتت</button>
+          <button id="afwd">الجملة الجاية</button>
+          <button id="arate">السرعة: 1×</button>
+          <select id="avoice" aria-label="الصوت" hidden></select>
+          <button id="aclose">قفل</button>
+        </div>
+      </div>
       <div id="hlbar" hidden role="toolbar" aria-label="أدوات الماركر">
         <div id="hlcolors"></div>
         <button id="hlsize">الخط: عريض</button>
@@ -212,7 +231,7 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
         <button id="hlundo">تراجع</button>
         <button id="hldone">تم</button>
       </div>
-      <div id="fsbar" hidden><button id="fsexit">خروج من ملء الشاشة</button><button id="fshl">ماركر</button><button id="fsbm">حط الفاصل</button><span id="fspage"></span></div>
+      <div id="fsbar" hidden><button id="fsexit" aria-label="خروج من ملء الشاشة">خروج</button><button id="fshl">ماركر</button><button id="fslisten">استمع</button><button id="fsbm">حط الفاصل</button><span id="fspage"></span></div>
       <div id="zoom" hidden>
         <div id="zbar"><button id="zout">تصغير −</button><button id="zin">تكبير +</button><button id="zclose">ارجع للكتاب</button></div>
         <div id="zscroll"><div id="zpages"></div></div>
@@ -653,7 +672,7 @@ async function openBook(id){
   update();cv.focus({preventScroll:true});
 }
 function closeBook(){
-  if(!R)return;penUp();pen.on=false;paintPen();rope.held=null;flushProgress();openSeq++;R.doc?.destroy();R=null;
+  if(!R)return;closeAudio();penUp();pen.on=false;paintPen();rope.held=null;flushProgress();openSeq++;R.doc?.destroy();R=null;
   setFull(false);$('reader').hidden=true;document.body.style.overflow='';
   renderShelves();
 }
@@ -673,7 +692,7 @@ function layout(){
   const ratio=R.b.ratio||.7;
   R.spread=sw>=640&&sw/sh>ratio*1.35;
   const full=isFull();
-  const bar=pen.on?(sw<520?104:60):0;
+  const bar=barSpace(sw);
   const aw=sw-(full?0:R.spread?56:28),ah=sh-(full?0:sh>500?64:28)-bar;
   const W=Math.max(60,Math.min(aw/(R.spread?2:1),ah*ratio)),H=W/ratio;
   if(W!==R.W||H!==R.H){R.cache.clear();R.gen++}
@@ -690,7 +709,7 @@ function update(){
   const n=R.pages;
   $('fspage').textContent=R.page+' / '+n;
   $('slider').max=n;$('slider').value=R.page;$('goto').value=R.page;$('total').textContent='/ '+n;
-  bookmarkUI();
+  bookmarkUI();followReader();
   $('prev').disabled=R.pos<=minPos();$('next').disabled=R.pos>=maxPos();
   clearTimeout(progT);progT=setTimeout(flushProgress,1500);
   pump();draw();
@@ -758,7 +777,7 @@ function draw(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
   if(!R.ready)return;
   const shift=T?T.shift:shiftOf(R.pos);
-  R.ox=spread?sw/2+d*shift:sw/2-d*W/2;R.oy=(sh-H-(pen.on?(sw<520?104:60):0))/2;
+  R.ox=spread?sw/2+d*shift:sw/2-d*W/2;R.oy=(sh-H-barSpace(sw))/2;
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.translate(R.ox,R.oy);ctx.scale(d,1);
 
   const a=T?T.a:R.pos;
@@ -988,7 +1007,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!$('menu').hidden){closeMenu();return}
   if(e.key==='Escape'&&!$('pick').hidden){closePick();return}
   if(!R)return;
-  if(e.key==='Escape'){if(!$('zoom').hidden)$('zoom').hidden=true;else if(pen.on)setPen(false);else if(isFull())setFull(false);else closeBook();return}
+  if(e.key==='Escape'){if(!$('zoom').hidden)$('zoom').hidden=true;else if(pen.on)setPen(false);else if(tts.open)closeAudio();else if(isFull())setFull(false);else closeBook();return}
   if(e.target.tagName==='INPUT'||!$('zoom').hidden)return;
   if(e.key===' '&&e.target.tagName==='BUTTON')return;
   const rtl=R.dir==='rtl';
@@ -1099,6 +1118,7 @@ function paintPen(){
 function setPen(on){
   if(!R){pen.on=false;paintPen();return}
   if(on===pen.on)return;
+  if(on)closeAudio();
   finish();penUp();pen.on=on;pen.erase=false;$('zoom').hidden=true;paintPen();layout();
 }
 for(const [k,[hex,name]] of Object.entries(HL)){
@@ -1270,6 +1290,157 @@ function startApp(){
   if(failed)toast('الملف اللي اتشارك ماوصلش. جرّب تاني أو ضيفه من زرار «ضيف كتاب».',7000);
   addEventListener('focus',takeShared);
 }
+
+/* ---------- read aloud ---------- */
+const synth=window.speechSynthesis;
+const RATES=[.8,1,1.2,1.5];
+const AR=/[؀-ۿﭐ-﷿ﹰ-﻿]/g;
+const tts={open:false,playing:false,gen:0,page:0,chunks:[],i:0,empties:0,turning:false,rate:+pref.get('rate','1'),lang:'ar',utter:null,watch:0,lock:null};
+if(!RATES.includes(tts.rate))tts.rate=1;
+const barSpace=sw=>pen.on?(sw<520?104:60):tts.open?(sw<520?196:130):0;
+/* rebuild reading order from the positions of the text on the page */
+async function pageText(doc,n){
+  const tc=await (await doc.getPage(n)).getTextContent();
+  const items=tc.items.filter(o=>o.str&&o.str.trim()).map(o=>({s:o.str,x:o.transform[4],y:o.transform[5],w:o.width,h:o.height||Math.abs(o.transform[3])||10}));
+  items.sort((a,b)=>b.y-a.y);
+  const lines=[];
+  for(const it of items){const l=lines[lines.length-1];if(l&&Math.abs(l.y-it.y)<Math.max(l.h,it.h)*.5)l.items.push(it);else lines.push({y:it.y,h:it.h,items:[it]})}
+  const out=lines.map(l=>{
+    const all=l.items.map(i=>i.s).join(''),rtl=(all.match(AR)||[]).length>all.length*.3;
+    l.items.sort((a,b)=>rtl?b.x-a.x:a.x-b.x);
+    let text='',prev=null;
+    for(const it of l.items){
+      if(prev){const gap=rtl?prev.x-(it.x+it.w):it.x-(prev.x+prev.w);if(gap>it.h*.15)text+=' '}
+      /* "1." inside an Arabic line is stored as ".1" */
+      text+=rtl?it.s.replace(/^([.,:;!?]+)(\p{N}+)$/u,'$2$1'):it.s;prev=it;
+    }
+    return text.trim();
+  }).join('\n');
+  return out.normalize('NFKC').replace(/ـ/g,'').replace(/([A-Za-z])-\n(?=[a-z])/g,'$1').replace(/\s+/g,' ').trim();
+}
+/* short pieces: long utterances get cut off in some browsers */
+function pieces(text){
+  const out=[];
+  for(let s of text.match(/[^.!?؟…؛]+[.!?؟…؛]*/g)||[]){
+    s=s.trim();
+    while(s.length>170){
+      let k=Math.max(s.lastIndexOf('،',170),s.lastIndexOf(',',170));
+      if(k<60)k=s.lastIndexOf(' ',170);if(k<1)k=169;
+      out.push(s.slice(0,k+1).trim());s=s.slice(k+1).trim();
+    }
+    if(/[\p{L}\p{N}]/u.test(s))out.push(s);
+  }
+  return out;
+}
+const voicesFor=lang=>synth.getVoices().filter(v=>v.lang.toLowerCase().startsWith(lang));
+const chosenVoice=()=>{const list=voicesFor(tts.lang),want=pref.get('voice_'+tts.lang,'');return list.find(v=>v.voiceURI===want)||list.find(v=>v.default)||list[0]||null};
+function paintAudio(){
+  $('audiobar').hidden=!tts.open;
+  $('listen').setAttribute('aria-pressed',tts.open);
+  $('aplay').textContent=tts.playing?'إيقاف مؤقت':'تشغيل';
+  $('arate').textContent='السرعة: '+tts.rate+'×';
+  if(!tts.open)return;
+  const list=voicesFor(tts.lang),cur=chosenVoice();
+  $('avoice').hidden=list.length<2;
+  $('avoice').replaceChildren(...list.map(v=>{const o=el('option',null,v.name);o.value=v.voiceURI;o.selected=v===cur;return o}));
+}
+async function awake(on){
+  try{
+    if(on&&!tts.lock&&navigator.wakeLock){tts.lock=await navigator.wakeLock.request('screen');tts.lock.addEventListener('release',()=>tts.lock=null);if(!tts.playing)awake(false)}
+    else if(!on&&tts.lock){const l=tts.lock;tts.lock=null;await l.release()}
+  }catch{}
+}
+function hush(){tts.gen++;clearTimeout(tts.watch);tts.turning=false;synth?.cancel()}
+function pauseAudio(msg){
+  hush();tts.playing=false;awake(false);paintAudio();
+  if(msg){$('aline').textContent=msg}
+}
+const firstVisible=()=>inView(R.page)?R.page:pageOf(R.pos);
+async function readPage(n){
+  const r=R,g=tts.gen;
+  if(!r||!tts.playing)return;
+  if(n>r.pages){pauseAudio('خلص الكتاب.');tts.page=0;return}
+  $('aline').textContent='بجهّز صفحة '+n+'…';
+  let text='';
+  try{text=await pageText(r.doc,n)}catch{}
+  if(R!==r||g!==tts.gen)return;
+  const list=pieces(text);
+  if(!list.length){
+    if(++tts.empties>=5){tts.page=0;pauseAudio('مفيش نص يتقري هنا. غالبًا الصفحات دي صور (سكان)، والقراءة الصوتية محتاجة كتاب فيه نص.');return}
+    return readPage(n+1);
+  }
+  tts.empties=0;
+  const lang=(text.match(AR)||[]).length>text.length*.25?'ar':'en';
+  if(lang!==tts.lang){tts.lang=lang;paintAudio()}
+  finish();
+  if(!inView(n)){
+    tts.turning=true;tts.page=n;
+    if($('zoom').hidden&&posOf(n)===R.pos+1)go(true);else{$('zoom').hidden=true;jump(n)}
+  }
+  tts.page=n;tts.chunks=list;tts.i=0;speakNext();
+}
+function speakNext(){
+  if(!R||!tts.playing)return;
+  if(tts.i>=tts.chunks.length){readPage(tts.page+1);return}
+  const voices=synth.getVoices(),voice=chosenVoice();
+  if(voices.length&&!voice){pauseAudio(tts.lang==='ar'?'جهازك مفيهوش صوت عربي. ثبّت اللغة العربية من إعدادات «تحويل النص إلى كلام» وجرّب تاني.':'جهازك مفيهوش صوت إنجليزي.');return}
+  const g=++tts.gen,text=tts.chunks[tts.i],u=new SpeechSynthesisUtterance(text);
+  if(voice)u.voice=voice;
+  u.lang=voice?voice.lang:(tts.lang==='ar'?'ar-SA':'en-US');u.rate=tts.rate;
+  const fail=()=>pauseAudio('الصوت مااشتغلش على المتصفح ده. جرّب Chrome، واتأكد إن صوت الجهاز عالي ومتثبت فيه صوت للغة الكتاب.');
+  u.onstart=()=>{if(g===tts.gen)clearTimeout(tts.watch)};
+  u.onend=()=>{if(g!==tts.gen)return;clearTimeout(tts.watch);tts.i++;speakNext()};
+  u.onerror=e=>{if(g!==tts.gen||e.error==='interrupted'||e.error==='canceled')return;fail()};
+  tts.utter=u;
+  $('aline').textContent=text;
+  clearTimeout(tts.watch);tts.watch=setTimeout(()=>{if(g===tts.gen){fail()}},8000);
+  synth.speak(u);
+}
+/* start again from the current sentence or from another page */
+function restart(page){
+  hush();if(!tts.playing)return;
+  const g=tts.gen;
+  setTimeout(()=>{if(g!==tts.gen||!tts.playing)return;if(page){tts.empties=0;readPage(page)}else speakNext()},80);
+}
+function playAudio(){
+  if(!R||!R.ready)return;
+  tts.playing=true;awake(true);paintAudio();
+  restart(tts.page&&inView(tts.page)&&tts.i<tts.chunks.length?0:firstVisible());
+  /* phones only allow sound that begins inside a tap (after restart, which cancels the queue) */
+  const warm=new SpeechSynthesisUtterance(' ');warm.volume=0;synth.speak(warm);
+}
+function openAudio(){
+  if(!synth||!window.SpeechSynthesisUtterance){toast('المتصفح ده مش بيدعم القراءة الصوتية.');return}
+  if(!R||!R.ready)return;
+  if(tts.open){closeAudio();return}
+  setPen(false);finish();$('zoom').hidden=true;
+  tts.open=true;tts.page=0;tts.chunks=[];tts.i=0;layout();playAudio();
+}
+function closeAudio(){
+  if(!tts.open)return;
+  hush();tts.open=false;tts.playing=false;tts.page=0;awake(false);paintAudio();$('aline').textContent='';
+  if(R)layout();
+}
+/* the reader turned the page by hand: follow them */
+function followReader(){
+  if(!tts.open||!tts.page)return;
+  if(inView(tts.page)){tts.turning=false;return}
+  if(tts.turning)return;
+  tts.page=0;if(tts.playing)restart(firstVisible());
+}
+function stepAudio(d){
+  if(!tts.page)return;
+  tts.i=clamp(tts.i+d,0,tts.chunks.length);$('aline').textContent=tts.chunks[tts.i]||'';
+  if(tts.playing)restart(0);
+}
+$('listen').onclick=openAudio;$('fslisten').onclick=openAudio;
+$('aclose').onclick=closeAudio;
+$('aplay').onclick=()=>tts.playing?pauseAudio():playAudio();
+$('aback').onclick=()=>stepAudio(-1);$('afwd').onclick=()=>stepAudio(1);
+$('arate').onclick=()=>{tts.rate=RATES[(RATES.indexOf(tts.rate)+1)%RATES.length];pref.set('rate',tts.rate);paintAudio();if(tts.playing&&tts.page)restart(0)};
+$('avoice').onchange=e=>{pref.set('voice_'+tts.lang,e.target.value);if(tts.playing&&tts.page)restart(0)};
+synth?.addEventListener?.('voiceschanged',()=>{if(tts.open)paintAudio()});
+addEventListener('pagehide',()=>synth?.cancel());
 
 /* library events */
 $('add').onclick=()=>$('file').click();
