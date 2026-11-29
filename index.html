@@ -34,7 +34,6 @@ body{background:var(--wall);color:var(--ink);font-family:var(--body);font-size:1
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:.45rem .85rem}
 button:disabled{opacity:.4;cursor:default}
-.btn{display:inline-block;color:inherit;text-decoration:none;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:.45rem .85rem}
 :focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .wrap{max-width:1080px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;margin-bottom:18px}
@@ -179,8 +178,6 @@ body.dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
         <div class="seg" role="group" aria-label="شكل العرض">
           <button id="vHall" aria-pressed="true">المكتبة</button><button id="vCovers" aria-pressed="false">أغلفة</button>
         </div>
-        <a class="btn" id="freebooks" href="https://www.safahat.org/" target="_blank" rel="noopener">كتب مجانية</a>
-        <a class="btn" id="novels" href="https://www.safahat.org/books/categories/novels/" target="_blank" rel="noopener">روايات مجانية</a>
         <button id="install" hidden>ثبّت التطبيق</button>
         <button class="primary" id="add">+ ضيف كتاب</button>
         <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
